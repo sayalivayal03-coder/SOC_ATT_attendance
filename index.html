@@ -21,9 +21,10 @@
       border-radius: 14px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
     }
-    .logo-placeholder {
-      margin-bottom: 12px;
-      font-weight: bold;
+    .header-title {
+      margin-bottom: 14px;
+      font-weight: 700;
+      font-size: 20px;
       color: #1a365d;
     }
     select {
@@ -32,7 +33,7 @@
       font-size: 15px;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
-      margin-top: 10px;
+      margin-top: 8px;
       margin-bottom: 16px;
       background-color: #f8fafc;
     }
@@ -44,7 +45,7 @@
       border-radius: 12px;
       border: 2px solid #cbd5e1;
       background: #0f172a;
-      transform: scaleX(-1); /* आरशासारखा व्हिडिओ */
+      transform: scaleX(-1);
     }
     .btn-group {
       display: flex;
@@ -60,11 +61,7 @@
       border: none;
       border-radius: 8px;
       cursor: pointer;
-      color: #fff;
-      transition: opacity 0.2s ease;
-    }
-    button:hover {
-      opacity: 0.92;
+      color: #ffffff;
     }
     .btn-in {
       background-color: #16a34a;
@@ -82,8 +79,7 @@
 </head>
 <body>
   <div class="card">
-    <!-- येथे तुमचा जुना <img class="logo" ...> टॅग पेस्ट करा -->
-    <div class="logo-placeholder">अटेंडन्स सिस्टीम</div>
+    <div class="header-title">अटेंडन्स सिस्टीम</div>
 
     <label for="employeeName"><strong>कर्मचाऱ्याचे नाव निवडा:</strong></label>
     <select id="employeeName">
@@ -102,9 +98,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script>
-    // ⚠️ येथे तुमची Apps Script ची /exec लिंक पेस्ट करा:
     const WEB_APP_URL = "YOUR_WEB_APP_EXEC_URL_HERE";
-
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
     const MATCH_LIMIT = 0.50;
 
@@ -114,12 +108,12 @@
     const video = document.getElementById("video");
     const statusBox = document.getElementById("status");
 
-    function showStatus(msg, color = "#2c3e50") {
+    function showStatus(msg, color) {
       statusBox.innerText = msg;
-      statusBox.style.color = color;
+      statusBox.style.color = color || "#2c3e50";
     }
 
-    window.addEventListener("load", async () => {
+    window.addEventListener("load", async function () {
       showStatus("सिस्टीम सुरू होत आहे, कृपया थांबा...", "#d35400");
       await startCamera();
       await loadFaceModels();
@@ -157,11 +151,11 @@
 
     async function fetchEmployees() {
       try {
-        const res = https://script.google.com/macros/s/AKfycbwboAbOANEQSWNanlkboIWSOtRBFYQDqKIDmVKyJgw5hSBgF9Po-uFVMSzUls9TNpu0/exec;
+        const res = await fetch(WEB_APP_URL + "?action=getEmployees");
         const data = await res.json();
         if (data.employees && empSelect) {
           empSelect.innerHTML = '<option value="">-- नाव निवडा --</option>';
-          data.employees.forEach(name => {
+          data.employees.forEach(function (name) {
             const opt = document.createElement("option");
             opt.value = name;
             opt.textContent = name;
@@ -222,7 +216,7 @@
       if (!liveData) return;
 
       try {
-        const faceRes = await fetch(`${WEB_APP_URL}?action=getFace&name=${encodeURIComponent(name)}`);
+        const faceRes = await fetch(WEB_APP_URL + "?action=getFace&name=" + encodeURIComponent(name));
         const faceJson = await faceRes.json();
 
         if (!faceJson.exists) {
@@ -237,7 +231,7 @@
               image: liveData.image
             })
           });
-          showStatus(`✅ ${name}, तुमचा चेहरा सेव्ह झाला आणि ${type} नोंदवले गेले!`, "green");
+          showStatus("✅ " + name + ", तुमचा चेहरा सेव्ह झाला आणि " + type + " नोंदवले गेले!", "green");
           return;
         }
 
@@ -245,7 +239,7 @@
         const distance = getFaceDistance(savedDescriptor, liveData.descriptor);
 
         if (distance > MATCH_LIMIT) {
-          showStatus(`❌ लॉगिन होऊ शकत नाही! तुमचा चेहरा "${name}" या नावाशी जुळत नाही.`, "red");
+          showStatus("❌ लॉगिन होऊ शकत नाही! तुमचा चेहरा \"" + name + "\" या नावाशी जुळत नाही.", "red");
           return;
         }
 
@@ -259,7 +253,7 @@
             image: liveData.image
           })
         });
-        showStatus(`✅ ${name}, तुमचे ${type} यशस्वीरित्या नोंदवले गेले!`, "green");
+        showStatus("✅ " + name + ", तुमचे " + type + " यशस्वीरित्या नोंदवले गेले!", "green");
       } catch (error) {
         showStatus("❌ सर्व्हरशी संपर्क तुटला. पुन्हा प्रयत्न करा.", "red");
       }
