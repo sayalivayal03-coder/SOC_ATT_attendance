@@ -1,6 +1,124 @@
-<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Employee Attendance & Face Verification</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 20px;
+      background: linear-gradient(135deg, #f0f4ff, #e6ecff);
+      color: #2c3e50;
+    }
+    .card {
+      max-width: 440px;
+      margin: 20px auto;
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    }
+    .header-title {
+      margin-bottom: 14px;
+      font-weight: 700;
+      font-size: 20px;
+      color: #1a365d;
+    }
+    select {
+      width: 100%;
+      padding: 12px;
+      font-size: 15px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      margin-top: 8px;
+      margin-bottom: 16px;
+      background-color: #f8fafc;
+    }
+    video {
+      width: 100%;
+      max-width: 360px;
+      height: 260px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 2px solid #cbd5e1;
+      background: #0f172a;
+      transform: scaleX(-1);
+    }
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 18px;
+    }
+    button {
+      flex: 1;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      color: #ffffff;
+    }
+    .btn-in {
+      background-color: #16a34a;
+    }
+    .btn-out {
+      background-color: #dc2626;
+    }
+    #status {
+      margin-top: 16px;
+      font-weight: 600;
+      font-size: 14px;
+      min-height: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header-title">अटेंडन्स सिस्टीम</div>
+
+    <label for="employeeName"><strong>कर्मचाऱ्याचे नाव निवडा:</strong></label>
+    <select id="employeeName">
+      <option value="">-- नाव निवडा --</option>
+      <option value="Ammer Sayyed">Ammer Sayyed</option>
+      <option value="Ankita Nipane">Ankita Nipane</option>
+      <option value="Arun kharat">Arun kharat</option>
+      <option value="Bhagyashri Velhal">Bhagyashri Velhal</option>
+      <option value="Bhumika Surve">Bhumika Surve</option>
+      <option value="Gayatri Salunke">Gayatri Salunke</option>
+      <option value="Pranav Adagale">Pranav Adagale</option>
+      <option value="Purushottam Musmade">Purushottam Musmade</option>
+      <option value="Ravi Janwade">Ravi Janwade</option>
+      <option value="Sayali Wayal">Sayali Wayal</option>
+      <option value="Sayyed Faiyaz">Sayyed Faiyaz</option>
+      <option value="Shahebaz Khan">Shahebaz Khan</option>
+      <option value="Shahidafridi Pinitod">Shahidafridi Pinitod</option>
+      <option value="Snehal Vanage">Snehal Vanage</option>
+      <option value="Tanay Jadhav">Tanay Jadhav</option>
+      <option value="Toufik  Sayyad">Toufik  Sayyad</option>
+      <option value="Vikas Dolse">Vikas Dolse</option>
+      <option value="Vikas Hiranwale">Vikas Hiranwale</option>
+    </select>
+
+    <video id="video" autoplay playsinline muted></video>
+
+    <div class="btn-group">
+      <button type="button" class="btn-in" onclick="submitAttendance('Clock In')">Clock In</button>
+      <button type="button" class="btn-out" onclick="submitAttendance('Clock Out')">Clock Out</button>
+    </div>
+
+    <div id="status">सिस्टीम सुरू होत आहे...</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script>
+    // ⚠️ येथे तुमची Apps Script ची /exec लिंक टाका:
     const WEB_APP_URL = "YOUR_WEB_APP_EXEC_URL_HERE";
+
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
     const MATCH_LIMIT = 0.50;
 
@@ -16,37 +134,29 @@
     }
 
     window.addEventListener("load", async function () {
-      showStatus("1/3: कॅमेरा सुरू होत आहे...", "#d35400");
+      showStatus("कॅमेरा सुरू होत आहे...", "#d35400");
       await startCamera();
 
-      showStatus("2/3: फेस मॉडेल्स लोड होत आहेत...", "#d35400");
+      showStatus("फेस मॉडेल्स लोड होत आहेत...", "#d35400");
       await loadFaceModels();
-
-      showStatus("3/3: नावांची यादी येत आहे...", "#d35400");
-      await fetchEmployees();
     });
 
     async function startCamera() {
       try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showStatus("❌ या ब्राउझरमध्ये कॅमेरा सपोर्ट नाही (HTTPS वापरा).", "red");
-          return;
-        }
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: "user" },
           audio: false
         });
         video.srcObject = stream;
       } catch (err) {
-        showStatus("❌ कॅमेरा एरर: " + err.message, "red");
+        showStatus("❌ कॅमेरा सुरू होऊ शकला नाही. कृपया कॅमेरा परवानगी (Allow) द्या.", "red");
       }
     }
 
     async function loadFaceModels() {
       try {
         if (typeof faceapi === "undefined") {
-          showStatus("❌ face-api.js लोड झाला नाही (इंटरनेट/CDN तपासा).", "red");
-          return;
+          throw new Error("faceapi not loaded");
         }
         await Promise.all([
           faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
@@ -54,33 +164,9 @@
           faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
         ]);
         modelsLoaded = true;
+        showStatus("✅ तयार आहे! तुमचे नाव निवडा.", "green");
       } catch (e) {
-        showStatus("❌ मॉडेल लोड एरर: " + e.message, "red");
-      }
-    }
-
-    async function fetchEmployees() {
-      try {
-        if (!WEB_APP_URL || WEB_APP_URL.indexOf("YOUR_WEB_APP_EXEC_URL_HERE") !== -1) {
-          showStatus("❌ WEB_APP_URL मध्ये तुमची /exec लिंक टाकलेली नाही.", "red");
-          return;
-        }
-        const res = await fetch(WEB_APP_URL + "?action=getEmployees");
-        const data = await res.json();
-        if (data.employees && empSelect) {
-          empSelect.innerHTML = '<option value="">-- नाव निवडा --</option>';
-          data.employees.forEach(function (name) {
-            const opt = document.createElement("option");
-            opt.value = name;
-            opt.textContent = name;
-            empSelect.appendChild(opt);
-          });
-          showStatus("✅ तयार आहे! तुमचे नाव निवडा.", "green");
-        } else {
-          showStatus("❌ शीटमधून नावं मिळाली नाहीत.", "red");
-        }
-      } catch (err) {
-        showStatus("❌ Apps Script एरर: " + err.message, "red");
+        showStatus("❌ फेस मॉडेल लोड झाले नाही. इंटरनेट तपासा.", "red");
       }
     }
 
@@ -124,6 +210,11 @@
       const name = empSelect ? empSelect.value.trim() : "";
       if (!name) {
         showStatus("⚠️ कृपया आधी तुमचे नाव निवडा!", "red");
+        return;
+      }
+
+      if (!WEB_APP_URL || WEB_APP_URL.indexOf("YOUR_WEB_APP_EXEC_URL_HERE") !== -1) {
+        showStatus("❌ कृपया कोडमध्ये Apps Script ची /exec लिंक टाका.", "red");
         return;
       }
 
@@ -176,3 +267,5 @@
       }
     }
   </script>
+</body>
+</html>
