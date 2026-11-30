@@ -21,18 +21,6 @@
       border-radius: 14px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
     }
-    .logo-box {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-    .logo-box img {
-      max-height: 64px;
-      max-width: 220px;
-      object-fit: contain;
-      border-radius: 8px;
-    }
     .header-title {
       margin-bottom: 14px;
       font-weight: 700;
@@ -87,21 +75,10 @@
       font-size: 14px;
       min-height: 24px;
     }
-    #locationInfo {
-      margin-top: 8px;
-      font-size: 12px;
-      color: #475569;
-      word-break: break-word;
-    }
   </style>
 </head>
 <body>
   <div class="card">
-    <!-- ✅ येथे तुमचा Logo येईल (तुमचा लोगो द्या किंवा इमेज लिंक/बेस64 टाका) -->
-    <div class="logo-box">
-      <img id="companyLogo" src="YOUR_LOGO_URL_OR_BASE64_HERE" alt="Company Logo" />
-    </div>
-
     <div class="header-title">अटेंडन्स सिस्टीम</div>
 
     <label for="employeeName"><strong>कर्मचाऱ्याचे नाव निवडा:</strong></label>
@@ -135,11 +112,11 @@
     </div>
 
     <div id="status">सिस्टीम सुरू होत आहे...</div>
-    <div id="locationInfo"></div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script>
+    // ⚠️ येथे तुमची Apps Script ची /exec लिंक टाका:
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwboAbOANEQSWNanlkboIWSOtRBFYQDqKIDmVKyJgw5hSBgF9Po-uFVMSzUls9TNpu0/exec";
 
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
@@ -150,15 +127,10 @@
     const empSelect = document.getElementById("employeeName");
     const video = document.getElementById("video");
     const statusBox = document.getElementById("status");
-    const locationBox = document.getElementById("locationInfo");
 
     function showStatus(msg, color) {
       statusBox.innerText = msg;
       statusBox.style.color = color || "#2c3e50";
-    }
-
-    function showLocation(msg) {
-      locationBox.innerText = msg || "";
     }
 
     window.addEventListener("load", async function () {
@@ -196,43 +168,6 @@
       } catch (e) {
         showStatus("❌ फेस मॉडेल लोड झाले नाही. इंटरनेट तपासा.", "red");
       }
-    }
-
-    // ✅ Latitude आणि Longitude मिळवण्यासाठी function
-    function getCurrentLocation() {
-      return new Promise((resolve, reject) => {
-        if (!navigator.geolocation) {
-          reject(new Error("या ब्राउझरमध्ये Location (GPS) सपोर्ट नाही."));
-          return;
-        }
-
-        navigator.geolocation.getCurrentPosition(
-          (position) => {
-            const lat = position.coords.latitude;
-            const lng = position.coords.longitude;
-            const acc = Math.round(position.coords.accuracy);
-            const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
-            resolve({
-              latitude: lat,
-              longitude: lng,
-              accuracy: acc,
-              mapsUrl: mapsUrl
-            });
-          },
-          (error) => {
-            if (error.code === error.PERMISSION_DENIED) {
-              reject(new Error("कृपया Location परवानगी (Allow) द्या, तरच Clock In/Out होईल."));
-            } else {
-              reject(new Error("लोकेशन मिळवता आले नाही: " + error.message));
-            }
-          },
-          {
-            enableHighAccuracy: true,
-            timeout: 10000,
-            maximumAge: 0
-          }
-        );
-      });
     }
 
     async function getLiveFaceData() {
@@ -283,16 +218,7 @@
         return;
       }
 
-      showStatus("📍 लोकेशन आणि चेहरा तपासला जात आहे...", "#2980b9");
-
-      let locData;
-      try {
-        locData = await getCurrentLocation();
-        showLocation(`Lat: ${locData.latitude.toFixed(6)}, Lng: ${locData.longitude.toFixed(6)} (±${locData.accuracy}m)`);
-      } catch (locErr) {
-        showStatus("❌ " + locErr.message, "red");
-        return;
-      }
+      showStatus("🔍 चेहरा तपासला जात आहे, हलचाली करू नका...", "#2980b9");
 
       const liveData = await getLiveFaceData();
       if (!liveData) return;
@@ -302,7 +228,7 @@
         const faceJson = await faceRes.json();
 
         if (!faceJson.exists) {
-          showStatus("🆕 तुमची पहिलीच वेळ आहे. चेहरा आणि लोकेशन नोंदवले जात आहे...", "#8e44ad");
+          showStatus("🆕 तुमची पहिलीच वेळ आहे. चेहरा नोंदवला जात आहे...", "#8e44ad");
           await fetch(WEB_APP_URL, {
             method: "POST",
             body: JSON.stringify({
@@ -310,11 +236,7 @@
               name: name,
               type: type,
               descriptor: liveData.descriptor,
-              image: liveData.image,
-              latitude: locData.latitude,
-              longitude: locData.longitude,
-              accuracy: locData.accuracy,
-              mapsUrl: locData.mapsUrl
+              image: liveData.image
             })
           });
           showStatus("✅ " + name + ", तुमचा चेहरा सेव्ह झाला आणि " + type + " नोंदवले गेले!", "green");
@@ -329,18 +251,14 @@
           return;
         }
 
-        showStatus("✅ चेहरा जुळला! अटेंडन्स आणि लोकेशन सेव्ह होत आहे...", "green");
+        showStatus("✅ चेहरा जुळला! अटेंडन्स सेव्ह होत आहे...", "green");
         await fetch(WEB_APP_URL, {
           method: "POST",
           body: JSON.stringify({
             action: "markAttendance",
             name: name,
             type: type,
-            image: liveData.image,
-            latitude: locData.latitude,
-            longitude: locData.longitude,
-            accuracy: locData.accuracy,
-            mapsUrl: locData.mapsUrl
+            image: liveData.image
           })
         });
         showStatus("✅ " + name + ", तुमचे " + type + " यशस्वीरित्या नोंदवले गेले!", "green");
