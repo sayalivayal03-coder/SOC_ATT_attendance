@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Employee Attendance & Face Verification</title>
+  <title>Employee Attendance & Face Verification - Shree Om Construction</title>
   <style>
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -53,6 +53,8 @@
       border: 2px solid #cbd5e1;
       background: #0f172a;
       transform: scaleX(-1);
+      display: block;
+      margin: 0 auto;
     }
     .btn-group {
       display: flex;
@@ -135,9 +137,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script>
-    // ⚠️ येथे तुमची Apps Script ची /exec लिंक टाका:
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwboAbOANEQSWNanlkboIWSOtRBFYQDqKIDmVKyJgw5hSBgF9Po-uFVMSzUls9TNpu0/exec";
-
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
     const MATCH_LIMIT = 0.50;
 
@@ -232,7 +232,7 @@
         return;
       }
 
-      if (!WEB_APP_URL || WEB_APP_URL.indexOf("YOUR_WEB_APP_EXEC_URL_HERE") !== -1) {
+      if (!WEB_APP_URL) {
         showStatus("❌ कृपया कोडमध्ये Apps Script ची /exec लिंक टाका.", "red");
         return;
       }
