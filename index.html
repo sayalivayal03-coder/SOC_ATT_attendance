@@ -44,17 +44,30 @@
       margin-bottom: 16px;
       background-color: #f8fafc;
     }
-    video {
+    .camera-wrapper {
+      position: relative;
       width: 100%;
       max-width: 360px;
       height: 260px;
-      object-fit: cover;
+      margin: 0 auto;
       border-radius: 12px;
       border: 2px solid #cbd5e1;
       background: #0f172a;
+      overflow: hidden;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
       transform: scaleX(-1);
       display: block;
-      margin: 0 auto;
+    }
+    .face-guide {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
     }
     .btn-group {
       display: flex;
@@ -125,7 +138,26 @@
       <option value="Vikas Hiranwale">Vikas Hiranwale</option>
     </select>
 
-    <video id="video" autoplay playsinline muted></video>
+    <div class="camera-wrapper">
+      <video id="video" autoplay playsinline muted></video>
+      <svg class="face-guide" viewBox="0 0 360 260" aria-hidden="true">
+        <path
+          d="M180 42
+             C144 42, 124 68, 124 104
+             C124 129, 137 148, 152 158
+             C108 170, 74 200, 60 248
+             L300 248
+             C286 200, 252 170, 208 158
+             C223 148, 236 129, 236 104
+             C236 68, 216 42, 180 42 Z"
+          fill="none"
+          stroke="#4ade80"
+          stroke-width="6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </div>
 
     <div class="btn-group">
       <button type="button" class="btn-in" onclick="submitAttendance('Clock In')">Clock In</button>
