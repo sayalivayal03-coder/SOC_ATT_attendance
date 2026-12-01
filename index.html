@@ -182,16 +182,16 @@
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
-      // Head + Neck + Shoulders guide outline
+      // Larger Head + Neck + Shoulders guide outline
       ctx.beginPath();
-      ctx.moveTo(w * 0.50, h * 0.15);
-      ctx.bezierCurveTo(w * 0.39, h * 0.15, w * 0.34, h * 0.25, w * 0.34, h * 0.40);
-      ctx.bezierCurveTo(w * 0.34, h * 0.50, w * 0.38, h * 0.57, w * 0.42, h * 0.61);
-      ctx.bezierCurveTo(w * 0.29, h * 0.65, w * 0.20, h * 0.77, w * 0.16, h * 0.95);
-      ctx.lineTo(w * 0.84, h * 0.95);
-      ctx.bezierCurveTo(w * 0.80, h * 0.77, w * 0.71, h * 0.65, w * 0.58, h * 0.61);
-      ctx.bezierCurveTo(w * 0.62, h * 0.57, w * 0.66, h * 0.50, w * 0.66, h * 0.40);
-      ctx.bezierCurveTo(w * 0.66, h * 0.25, w * 0.61, h * 0.15, w * 0.50, h * 0.15);
+      ctx.moveTo(w * 0.50, h * 0.08);
+      ctx.bezierCurveTo(w * 0.35, h * 0.08, w * 0.29, h * 0.21, w * 0.29, h * 0.41);
+      ctx.bezierCurveTo(w * 0.29, h * 0.53, w * 0.34, h * 0.62, w * 0.39, h * 0.67);
+      ctx.bezierCurveTo(w * 0.22, h * 0.72, w * 0.11, h * 0.85, w * 0.07, h * 0.99);
+      ctx.lineTo(w * 0.93, h * 0.99);
+      ctx.bezierCurveTo(w * 0.89, h * 0.85, w * 0.78, h * 0.72, w * 0.61, h * 0.67);
+      ctx.bezierCurveTo(w * 0.66, h * 0.62, w * 0.71, h * 0.53, w * 0.71, h * 0.41);
+      ctx.bezierCurveTo(w * 0.71, h * 0.21, w * 0.65, h * 0.08, w * 0.50, h * 0.08);
       ctx.closePath();
       ctx.stroke();
       ctx.restore();
