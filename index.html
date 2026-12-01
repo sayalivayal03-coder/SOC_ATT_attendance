@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>अटेंडन्स सिस्टीम - Shree Om Construction</title>
-  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <title>Employee Attendance & Face Verification - Shree Om Construction</title>
+  <script
+    src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"
+    onerror="var s=document.createElement('script');s.src='https://unpkg.com/face-api.js@0.22.2/dist/face-api.min.js';document.head.appendChild(s);"
+  ></script>
   <style>
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -30,17 +33,10 @@
       margin: 0 auto 14px;
     }
     .header-title {
-      margin-bottom: 10px;
+      margin-bottom: 14px;
       font-weight: 700;
-      font-size: 22px;
+      font-size: 20px;
       color: #1a365d;
-    }
-    .select-label {
-      display: block;
-      font-weight: 600;
-      font-size: 16px;
-      color: #1e293b;
-      margin-bottom: 6px;
     }
     select {
       width: 100%;
@@ -48,6 +44,7 @@
       font-size: 15px;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
+      margin-top: 8px;
       margin-bottom: 16px;
       background-color: #f8fafc;
     }
@@ -104,7 +101,7 @@
 </head>
 <body>
   <div class="card">
-    <!-- Logo: Shree Om Construction (Swap with <img src="Company%20logo.png" class="logo" alt="Shree Om Construction Logo" /> if hosting the PNG file alongside HTML) -->
+    <!-- Shree Om Construction Logo -->
     <svg class="logo" viewBox="0 0 420 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Shree Om Construction Logo">
       <g fill="#f07830">
         <path d="M22,26 H68 C82,26 90,34 90,45 C90,54 84,60 76,63 C86,66 93,74 93,85 C93,100 81,110 64,110 H16 V88 H60 C66,88 70,85 70,80 C70,75 66,72 58,72 H16 V54 H56 C63,54 67,51 67,46 C67,41 63,39 56,39 H16 Z" />
@@ -116,11 +113,10 @@
       <text x="172" y="100" fill="#822422" font-family="Impact, 'Arial Black', sans-serif" font-size="38" letter-spacing="0.5">CONSTRUCTION</text>
     </svg>
 
-    <div class="header-title">अटेंडन्स सिस्टीम</div>
+    <div class="header-title">Employee Attendance & Face Verification</div>
 
-    <label class="select-label" for="employeeSelect">कर्मचाऱ्याचे नाव निवडा:</label>
     <select id="employeeSelect">
-      <option value="">-- नाव निवडा --</option>
+      <option value="">-- कर्मचारी निवडा (Select Employee) --</option>
     </select>
 
     <div class="video-wrap">
@@ -136,13 +132,29 @@
   </div>
 
   <script>
-    const SCRIPT_URL = "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxQ3NqU_kItWz1wm7TwPFV0vkl9gF1UIC8TMqmXUp_wDfXaIa4coWg4ANg-GDIZexyEJQ/exec";
     const MODEL_URL = "https://justadudewhohacks.github.io/face-api.js/models";
 
-    // Update employee names, IDs, and reference photo paths
+    // All 18 employees (update photoUrl paths to match your actual image files in ./photos/)
     const EMPLOYEES = [
-      { id: "EMP01", name: "Employee 1", photoUrl: "./photos/emp1.jpg" },
-      { id: "EMP02", name: "Employee 2", photoUrl: "./photos/emp2.jpg" }
+      { id: "EMP01", name: "Ammer Sayyed", email: "ameer.sayyed68@gmail.com", photoUrl: "./photos/emp01.jpg" },
+      { id: "EMP02", name: "Ankita Nipane", email: "ankitaborole005@gmail.com", photoUrl: "./photos/emp02.jpg" },
+      { id: "EMP03", name: "Arun kharat", email: "kharatarun1971@gmail.com", photoUrl: "./photos/emp03.jpg" },
+      { id: "EMP04", name: "Bhagyashri Velhal", email: "bhagyashreevelhal30@gmail.com", photoUrl: "./photos/emp04.jpg" },
+      { id: "EMP05", name: "Bhumika Surve", email: "bhumikasurve603@gmail.com", photoUrl: "./photos/emp05.jpg" },
+      { id: "EMP06", name: "Gayatri Salunke", email: "", photoUrl: "./photos/emp06.jpg" },
+      { id: "EMP07", name: "Pranav Adagale", email: "pranavadagale25@gmail.com", photoUrl: "./photos/emp07.jpg" },
+      { id: "EMP08", name: "Purushottam Musmade", email: "ombuilders.purushottam@gmail.com", photoUrl: "./photos/emp08.jpg" },
+      { id: "EMP09", name: "Ravi Janwade", email: "ravijanwade5@gmail.com", photoUrl: "./photos/emp09.jpg" },
+      { id: "EMP10", name: "Sayali Wayal", email: "misexce.shreeomconstruction@gmail.com", photoUrl: "./photos/emp10.jpg" },
+      { id: "EMP11", name: "Sayyed Faiyaz", email: "faiyu711@gmail.com", photoUrl: "./photos/emp11.jpg" },
+      { id: "EMP12", name: "Shahebaz Khan", email: "shahebazkhan262@gmail.com", photoUrl: "./photos/emp12.jpg" },
+      { id: "EMP13", name: "Shahidafridi Pinitod", email: "ombuildershahid@gmail.com", photoUrl: "./photos/emp13.jpg" },
+      { id: "EMP14", name: "Snehal Vanage", email: "soc.snehal@gmail.com", photoUrl: "./photos/emp14.jpg" },
+      { id: "EMP15", name: "Tanay Jadhav", email: "", photoUrl: "./photos/emp15.jpg" },
+      { id: "EMP16", name: "Toufik Sayyad", email: "taufeeqysayyad@gmail.com", photoUrl: "./photos/emp16.jpg" },
+      { id: "EMP17", name: "Vikas Dolse", email: "vikasdolse0@gmail.com", photoUrl: "./photos/emp17.jpg" },
+      { id: "EMP18", name: "Vikas Hiranwale", email: "Vikashiranwale23@gmail.com", photoUrl: "./photos/emp18.jpg" }
     ];
 
     const video = document.getElementById("video");
@@ -162,12 +174,23 @@
       EMPLOYEES.forEach(emp => {
         const opt = document.createElement("option");
         opt.value = emp.id;
-        opt.textContent = emp.name;
+        opt.textContent = `${emp.name} (${emp.id})`;
         employeeSelect.appendChild(opt);
       });
     }
 
+    async function waitForFaceApi(timeoutMs = 8000) {
+      const start = Date.now();
+      while (!window.faceapi) {
+        if (Date.now() - start > timeoutMs) {
+          throw new Error("face-api.js लोड होऊ शकला नाही. इंटरनेट किंवा Ad-Blocker तपासा.");
+        }
+        await new Promise(r => setTimeout(r, 150));
+      }
+    }
+
     async function startCamera() {
+      if (video.srcObject) return;
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false
@@ -176,6 +199,7 @@
     }
 
     async function loadModels() {
+      await waitForFaceApi();
       await Promise.all([
         faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
         faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
@@ -231,6 +255,7 @@
         const payload = {
           employeeId: emp.id,
           employeeName: emp.name,
+          email: emp.email,
           action: actionType,
           timestamp: new Date().toISOString()
         };
@@ -265,7 +290,8 @@
     (async function init() {
       try {
         populateEmployees();
-        await Promise.all([startCamera(), loadModels()]);
+        await startCamera();
+        await loadModels();
         setStatus("तयार आहे! नाव निवडा आणि Clock In / Out दाबा.", "#16a34a");
       } catch (err) {
         setStatus(`त्रुटी: ${err.message}`, "#dc2626");
