@@ -189,6 +189,27 @@
       }
     }
 
+    function getCurrentLocation() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) {
+          resolve({ lat: "", lng: "" });
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            resolve({
+              lat: pos.coords.latitude.toFixed(6),
+              lng: pos.coords.longitude.toFixed(6)
+            });
+          },
+          () => {
+            resolve({ lat: "", lng: "" });
+          },
+          { enableHighAccuracy: true, timeout: 7000, maximumAge: 0 }
+        );
+      });
+    }
+
     async function getLiveFaceData() {
       if (!modelsLoaded) {
         showStatus("⏳ मॉडेल अजून लोड होत आहे, २ सेकंद थांबा...", "#d35400");
@@ -237,10 +258,12 @@
         return;
       }
 
-      showStatus("🔍 चेहरा तपासला जात आहे, हलचाली करू नका...", "#2980b9");
+      showStatus("🔍 चेहरा आणि लोकेशन तपासले जात आहे...", "#2980b9");
 
       const liveData = await getLiveFaceData();
       if (!liveData) return;
+
+      const loc = await getCurrentLocation();
 
       try {
         const faceRes = await fetch(WEB_APP_URL + "?action=getFace&name=" + encodeURIComponent(name));
@@ -255,7 +278,9 @@
               name: name,
               type: type,
               descriptor: liveData.descriptor,
-              image: liveData.image
+              image: liveData.image,
+              lat: loc.lat,
+              lng: loc.lng
             })
           });
           showStatus("✅ " + name + ", तुमचा चेहरा सेव्ह झाला आणि " + type + " नोंदवले गेले!", "green");
@@ -277,7 +302,9 @@
             action: "markAttendance",
             name: name,
             type: type,
-            image: liveData.image
+            image: liveData.image,
+            lat: loc.lat,
+            lng: loc.lng
           })
         });
         showStatus("✅ " + name + ", तुमचे " + type + " यशस्वीरित्या नोंदवले गेले!", "green");
