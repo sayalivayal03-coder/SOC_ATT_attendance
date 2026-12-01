@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Shree Om Construction - Employee Attendance & Face Verification</title>
+  <title>अटेंडन्स सिस्टीम - Shree Om Construction</title>
   <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <style>
     body {
@@ -30,10 +30,17 @@
       margin: 0 auto 14px;
     }
     .header-title {
-      margin-bottom: 14px;
+      margin-bottom: 10px;
       font-weight: 700;
-      font-size: 19px;
+      font-size: 22px;
       color: #1a365d;
+    }
+    .select-label {
+      display: block;
+      font-weight: 600;
+      font-size: 16px;
+      color: #1e293b;
+      margin-bottom: 6px;
     }
     select {
       width: 100%;
@@ -41,7 +48,6 @@
       font-size: 15px;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
-      margin-top: 8px;
       margin-bottom: 16px;
       background-color: #f8fafc;
     }
@@ -98,28 +104,23 @@
 </head>
 <body>
   <div class="card">
-    <!-- Inline SVG Logo: Shree Om Construction -->
-    <svg class="logo" viewBox="0 0 420 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Shree Om Construction">
-      <!-- Stylized Orange Om Symbol -->
+    <!-- Logo: Shree Om Construction (Swap with <img src="Company%20logo.png" class="logo" alt="Shree Om Construction Logo" /> if hosting the PNG file alongside HTML) -->
+    <svg class="logo" viewBox="0 0 420 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Shree Om Construction Logo">
       <g fill="#f07830">
-        <!-- Left "3"-like body -->
         <path d="M22,26 H68 C82,26 90,34 90,45 C90,54 84,60 76,63 C86,66 93,74 93,85 C93,100 81,110 64,110 H16 V88 H60 C66,88 70,85 70,80 C70,75 66,72 58,72 H16 V54 H56 C63,54 67,51 67,46 C67,41 63,39 56,39 H16 Z" />
-        <!-- Right lower wave -->
         <path d="M84,68 C98,64 112,68 126,64 L144,82 L130,98 C115,87 98,86 82,84 Z" />
-        <!-- Upper crescent -->
         <path d="M92,42 C104,54 126,54 138,42 L152,55 C132,74 98,74 78,55 Z" />
-        <!-- Top diamond bindu -->
         <polygon points="115,10 131,26 115,42 99,26" />
       </g>
-      <!-- Stacked Maroon Text -->
       <text x="172" y="54" fill="#822422" font-family="Impact, 'Arial Black', sans-serif" font-size="38" letter-spacing="1">SHREE OM</text>
       <text x="172" y="100" fill="#822422" font-family="Impact, 'Arial Black', sans-serif" font-size="38" letter-spacing="0.5">CONSTRUCTION</text>
     </svg>
 
-    <div class="header-title">Employee Attendance & Face Verification</div>
+    <div class="header-title">अटेंडन्स सिस्टीम</div>
 
+    <label class="select-label" for="employeeSelect">कर्मचाऱ्याचे नाव निवडा:</label>
     <select id="employeeSelect">
-      <option value="">-- कर्मचारी निवडा (Select Employee) --</option>
+      <option value="">-- नाव निवडा --</option>
     </select>
 
     <div class="video-wrap">
@@ -131,17 +132,16 @@
       <button id="btnOut" class="btn-out" type="button" disabled>Clock Out</button>
     </div>
 
-    <div id="status">लोड होत आहे... (Initializing camera & models...)</div>
+    <div id="status">लोड होत आहे...</div>
   </div>
 
   <script>
-    // 1. CONFIGURATION: Update your Google Apps Script Web App URL & face-api models folder
     const SCRIPT_URL = "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL";
     const MODEL_URL = "https://justadudewhohacks.github.io/face-api.js/models";
 
-    // Employee list with reference photo URLs (stored in GitHub repo / Drive)
+    // Update employee names, IDs, and reference photo paths
     const EMPLOYEES = [
-      { id: "EMP01", name: "Sayali Kantilal Wayal", photoUrl: "./photos/sayali.jpg" },
+      { id: "EMP01", name: "Employee 1", photoUrl: "./photos/emp1.jpg" },
       { id: "EMP02", name: "Employee 2", photoUrl: "./photos/emp2.jpg" }
     ];
 
@@ -151,7 +151,7 @@
     const btnOut = document.getElementById("btnOut");
     const statusEl = document.getElementById("status");
 
-    let referenceDescriptors = {};
+    const referenceDescriptors = {};
 
     function setStatus(msg, color = "#1e293b") {
       statusEl.textContent = msg;
@@ -162,7 +162,7 @@
       EMPLOYEES.forEach(emp => {
         const opt = document.createElement("option");
         opt.value = emp.id;
-        opt.textContent = `${emp.name} (${emp.id})`;
+        opt.textContent = emp.name;
         employeeSelect.appendChild(opt);
       });
     }
@@ -190,7 +190,7 @@
         .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions())
         .withFaceLandmarks()
         .withFaceDescriptor();
-      if (!detection) throw new Error("Reference photo मध्ये चेहरा सापडला नाही.");
+      if (!detection) throw new Error("रेफरन्स फोटोमध्ये चेहरा सापडला नाही.");
       referenceDescriptors[emp.id] = detection.descriptor;
       return detection.descriptor;
     }
@@ -198,7 +198,7 @@
     async function markAttendance(actionType) {
       const empId = employeeSelect.value;
       if (!empId) {
-        setStatus("कृपया प्रथम नाव निवडा (Please select an employee).", "#dc2626");
+        setStatus("कृपया प्रथम नाव निवडा.", "#dc2626");
         return;
       }
 
@@ -207,7 +207,7 @@
       btnOut.disabled = true;
 
       try {
-        setStatus("चेहरा तपासत आहे... (Verifying face...)", "#1d4ed8");
+        setStatus("चेहरा तपासत आहे...", "#1d4ed8");
 
         const refDescriptor = await getReferenceDescriptor(emp);
         const liveDetection = await faceapi
@@ -222,11 +222,11 @@
 
         const distance = faceapi.euclideanDistance(refDescriptor, liveDetection.descriptor);
         if (distance > 0.52) {
-          setStatus(`चेहरा जुळला नाही (Face mismatch: ${distance.toFixed(2)}).`, "#dc2626");
+          setStatus("चेहरा जुळला नाही. पुन्हा प्रयत्न करा.", "#dc2626");
           return;
         }
 
-        setStatus("हजेरी नोंदवत आहे... (Saving attendance...)", "#1d4ed8");
+        setStatus("हजेरी नोंदवत आहे...", "#1d4ed8");
 
         const payload = {
           employeeId: emp.id,
@@ -268,7 +268,7 @@
         await Promise.all([startCamera(), loadModels()]);
         setStatus("तयार आहे! नाव निवडा आणि Clock In / Out दाबा.", "#16a34a");
       } catch (err) {
-        setStatus(`Camera/Model Error: ${err.message}`, "#dc2626");
+        setStatus(`त्रुटी: ${err.message}`, "#dc2626");
       }
     })();
   </script>
