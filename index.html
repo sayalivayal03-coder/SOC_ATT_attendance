@@ -41,8 +41,30 @@
       border-radius: 8px;
       border: 1px solid #cbd5e1;
       margin-top: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
       background-color: #f8fafc;
+    }
+    .emp-reset-box {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .btn-small {
+      flex: 1;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      border: none;
+      border-radius: 7px;
+      cursor: pointer;
+      color: #ffffff;
+    }
+    .btn-approve {
+      background-color: #0284c7;
+    }
+    .btn-reject {
+      background-color: #64748b;
     }
     .camera-wrapper {
       position: relative;
@@ -80,7 +102,7 @@
       justify-content: center;
       margin-top: 18px;
     }
-    button {
+    button.main-btn {
       flex: 1;
       padding: 12px 16px;
       font-size: 15px;
@@ -143,14 +165,24 @@
       <option value="Vikas Hiranwale">Vikas Hiranwale</option>
     </select>
 
+    <!-- फक्त निवडलेल्या कर्मचाऱ्याची निवड/स्थिती Reset करण्यासाठी Approve / Reject -->
+    <div class="emp-reset-box">
+      <button type="button" class="btn-small btn-approve" onclick="handleEmployeeAction('approve')">
+        1. Approve (Reset Employee)
+      </button>
+      <button type="button" class="btn-small btn-reject" onclick="handleEmployeeAction('reject')">
+        2. Reject (Keep Same)
+      </button>
+    </div>
+
     <div class="camera-wrapper">
       <video id="video" autoplay playsinline muted></video>
       <canvas id="guideOverlay" width="360" height="260"></canvas>
     </div>
 
     <div class="btn-group">
-      <button type="button" class="btn-in" onclick="submitAttendance('Clock In')">Clock In</button>
-      <button type="button" class="btn-out" onclick="submitAttendance('Clock Out')">Clock Out</button>
+      <button type="button" class="main-btn btn-in" onclick="submitAttendance('Clock In')">Clock In</button>
+      <button type="button" class="main-btn btn-out" onclick="submitAttendance('Clock Out')">Clock Out</button>
     </div>
 
     <div id="status">सिस्टीम सुरू होत आहे...</div>
@@ -160,14 +192,22 @@
   <script>
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwboAbOANEQSWNanlkboIWSOtRBFYQDqKIDmVKyJgw5hSBgF9Po-uFVMSzUls9TNpu0/exec";
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
+    const ALERT_EMAIL = "sayalivayal03@gmail.com";
     const MATCH_LIMIT = 0.50;
 
     let modelsLoaded = false;
+    let lastSelectedEmployee = "";
 
     const empSelect = document.getElementById("employeeName");
     const video = document.getElementById("video");
     const statusBox = document.getElementById("status");
     const guideCanvas = document.getElementById("guideOverlay");
+
+    empSelect.addEventListener("change", function () {
+      if (empSelect.value) {
+        lastSelectedEmployee = empSelect.value;
+      }
+    });
 
     function drawFaceGuide(color) {
       if (!guideCanvas) return;
@@ -182,22 +222,15 @@
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
-      // Natural head + neck + shoulders guide outline
       ctx.beginPath();
-      // Top of head
       ctx.moveTo(w * 0.50, h * 0.11);
-      // Left temple -> cheek -> jaw
       ctx.bezierCurveTo(w * 0.38, h * 0.11, w * 0.35, h * 0.22, w * 0.35, h * 0.35);
       ctx.bezierCurveTo(w * 0.35, h * 0.48, w * 0.41, h * 0.56, w * 0.45, h * 0.60);
-      // Left neck -> smooth shoulder slope
       ctx.lineTo(w * 0.45, h * 0.66);
       ctx.bezierCurveTo(w * 0.26, h * 0.70, w * 0.15, h * 0.80, w * 0.12, h * 0.96);
-      // Bottom across chest
       ctx.lineTo(w * 0.88, h * 0.96);
-      // Right shoulder -> right neck
       ctx.bezierCurveTo(w * 0.85, h * 0.80, w * 0.74, h * 0.70, w * 0.55, h * 0.66);
       ctx.lineTo(w * 0.55, h * 0.60);
-      // Right jaw -> cheek -> temple -> top
       ctx.bezierCurveTo(w * 0.59, h * 0.56, w * 0.65, h * 0.48, w * 0.65, h * 0.35);
       ctx.bezierCurveTo(w * 0.65, h * 0.22, w * 0.62, h * 0.11, w * 0.50, h * 0.11);
       ctx.closePath();
@@ -208,6 +241,45 @@
     function showStatus(msg, color) {
       statusBox.innerText = msg;
       statusBox.style.color = color || "#2c3e50";
+    }
+
+    // फक्त निवडलेल्या Employee साठी Approve / Reject लॉजिक + ईमेल अलर्ट
+    async function handleEmployeeAction(decision) {
+      const targetEmployee = empSelect.value.trim() || lastSelectedEmployee;
+
+      if (!targetEmployee) {
+        showStatus("⚠️ कृपया आधी कर्मचाऱ्याचे नाव निवडा.", "red");
+        return;
+      }
+
+      if (decision === "approve") {
+        // फक्त कर्मचाऱ्याची निवड रिसेट करतो (कॅमेरा/मॉडेल रीलोड करत नाही)
+        empSelect.value = "";
+        lastSelectedEmployee = "";
+        showStatus("🔄 Approve: '" + targetEmployee + "' ची निवड रिसेट झाली आहे. नवीन नाव निवडा.", "#0284c7");
+      } else {
+        // Reject केल्यावर निवड तशीच ठेवतो
+        empSelect.value = targetEmployee;
+        showStatus("ℹ️ Reject: '" + targetEmployee + "' ची निवड तशीच ठेवली आहे.", "#475569");
+      }
+
+      // Apps Script द्वारे sayalivayal03@gmail.com वर माहिती पाठवणे
+      if (WEB_APP_URL) {
+        try {
+          await fetch(WEB_APP_URL, {
+            method: "POST",
+            body: JSON.stringify({
+              action: "employeeResetAction",
+              employeeName: targetEmployee,
+              decision: decision,
+              notifyEmail: ALERT_EMAIL,
+              timestamp: new Date().toISOString()
+            })
+          });
+        } catch (err) {
+          console.warn("Mail notification error:", err);
+        }
+      }
     }
 
     window.addEventListener("load", async function () {
@@ -339,7 +411,8 @@
               descriptor: liveData.descriptor,
               image: liveData.image,
               lat: loc.lat,
-              lng: loc.lng
+              lng: loc.lng,
+              notifyEmail: ALERT_EMAIL
             })
           });
           showStatus("✅ " + name + ", तुमचा चेहरा सेव्ह झाला आणि " + type + " नोंदवले गेले!", "green");
@@ -363,7 +436,8 @@
             type: type,
             image: liveData.image,
             lat: loc.lat,
-            lng: loc.lng
+            lng: loc.lng,
+            notifyEmail: ALERT_EMAIL
           })
         });
         showStatus("✅ " + name + ", तुमचे " + type + " यशस्वीरित्या नोंदवले गेले!", "green");
