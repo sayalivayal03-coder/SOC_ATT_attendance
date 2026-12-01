@@ -34,37 +34,35 @@
       font-size: 20px;
       color: #1a365d;
     }
+    .name-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+      margin-bottom: 14px;
+    }
     select {
-      width: 100%;
-      padding: 12px;
+      flex: 1;
+      padding: 11px;
       font-size: 15px;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
-      margin-top: 8px;
-      margin-bottom: 12px;
       background-color: #f8fafc;
     }
-    .emp-reset-box {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 14px;
-      flex-wrap: wrap;
-    }
-    .btn-small {
-      flex: 1;
-      padding: 9px 12px;
-      font-size: 13px;
-      font-weight: 600;
+    .btn-help {
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 700;
       border: none;
-      border-radius: 7px;
+      border-radius: 8px;
       cursor: pointer;
+      background-color: #f59e0b;
+      color: #1e293b;
+      white-space: nowrap;
+    }
+    .btn-help:hover {
+      background-color: #d97706;
       color: #ffffff;
-    }
-    .btn-approve {
-      background-color: #0284c7;
-    }
-    .btn-reject {
-      background-color: #64748b;
     }
     .camera-wrapper {
       position: relative;
@@ -142,35 +140,29 @@
     <div class="header-title">अटेंडन्स सिस्टीम</div>
 
     <label for="employeeName"><strong>कर्मचाऱ्याचे नाव निवडा:</strong></label>
-    <select id="employeeName">
-      <option value="">-- नाव निवडा --</option>
-      <option value="Ammer Sayyed">Ammer Sayyed</option>
-      <option value="Ankita Nipane">Ankita Nipane</option>
-      <option value="Arun kharat">Arun kharat</option>
-      <option value="Bhagyashri Velhal">Bhagyashri Velhal</option>
-      <option value="Bhumika Surve">Bhumika Surve</option>
-      <option value="Gayatri Salunke">Gayatri Salunke</option>
-      <option value="Pranav Adagale">Pranav Adagale</option>
-      <option value="Purushottam Musmade">Purushottam Musmade</option>
-      <option value="Ravi Janwade">Ravi Janwade</option>
-      <option value="Sayali Wayal">Sayali Wayal</option>
-      <option value="Sayyed Faiyaz">Sayyed Faiyaz</option>
-      <option value="Shahebaz Khan">Shahebaz Khan</option>
-      <option value="Shahidafridi Pinitod">Shahidafridi Pinitod</option>
-      <option value="Snehal Vanage">Snehal Vanage</option>
-      <option value="Tanay Jadhav">Tanay Jadhav</option>
-      <option value="Toufik  Sayyad">Toufik  Sayyad</option>
-      <option value="Vikas Dolse">Vikas Dolse</option>
-      <option value="Vikas Hiranwale">Vikas Hiranwale</option>
-    </select>
-
-    <div class="emp-reset-box">
-      <button type="button" id="btnApproveReset" class="btn-small btn-approve">
-        1. Approve (Reset Employee)
-      </button>
-      <button type="button" id="btnRejectKeep" class="btn-small btn-reject">
-        2. Reject (Keep Same)
-      </button>
+    <div class="name-row">
+      <select id="employeeName">
+        <option value="">-- नाव निवडा --</option>
+        <option value="Ammer Sayyed">Ammer Sayyed</option>
+        <option value="Ankita Nipane">Ankita Nipane</option>
+        <option value="Arun kharat">Arun kharat</option>
+        <option value="Bhagyashri Velhal">Bhagyashri Velhal</option>
+        <option value="Bhumika Surve">Bhumika Surve</option>
+        <option value="Gayatri Salunke">Gayatri Salunke</option>
+        <option value="Pranav Adagale">Pranav Adagale</option>
+        <option value="Purushottam Musmade">Purushottam Musmade</option>
+        <option value="Ravi Janwade">Ravi Janwade</option>
+        <option value="Sayali Wayal">Sayali Wayal</option>
+        <option value="Sayyed Faiyaz">Sayyed Faiyaz</option>
+        <option value="Shahebaz Khan">Shahebaz Khan</option>
+        <option value="Shahidafridi Pinitod">Shahidafridi Pinitod</option>
+        <option value="Snehal Vanage">Snehal Vanage</option>
+        <option value="Tanay Jadhav">Tanay Jadhav</option>
+        <option value="Toufik  Sayyad">Toufik  Sayyad</option>
+        <option value="Vikas Dolse">Vikas Dolse</option>
+        <option value="Vikas Hiranwale">Vikas Hiranwale</option>
+      </select>
+      <button type="button" class="btn-help" onclick="sendHelpMail()">Help</button>
     </div>
 
     <div class="camera-wrapper">
@@ -190,24 +182,15 @@
   <script>
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwboAbOANEQSWNanlkboIWSOtRBFYQDqKIDmVKyJgw5hSBgF9Po-uFVMSzUls9TNpu0/exec";
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
-    const ALERT_EMAIL = "sayalivayal03@gmail.com";
+    const ADMIN_EMAIL = "sayalivayal03@gmail.com";
     const MATCH_LIMIT = 0.50;
 
     let modelsLoaded = false;
-    let lastSelectedEmployee = "";
 
     const empSelect = document.getElementById("employeeName");
     const video = document.getElementById("video");
     const statusBox = document.getElementById("status");
     const guideCanvas = document.getElementById("guideOverlay");
-    const btnApproveReset = document.getElementById("btnApproveReset");
-    const btnRejectKeep = document.getElementById("btnRejectKeep");
-
-    empSelect.addEventListener("change", function () {
-      if (empSelect.value) {
-        lastSelectedEmployee = empSelect.value;
-      }
-    });
 
     function drawFaceGuide(color) {
       if (!guideCanvas) return;
@@ -243,51 +226,30 @@
       statusBox.style.color = color || "#2c3e50";
     }
 
-    async function handleEmployeeAction(decision) {
-      const targetEmployee = empSelect.value.trim() || lastSelectedEmployee;
-
-      if (!targetEmployee) {
-        showStatus("⚠️ कृपया आधी कर्मचाऱ्याचे नाव निवडा.", "red");
+    // Help बटन दाबल्यावर फक्त Admin मेलवर रिक्वेस्ट पाठवणे
+    async function sendHelpMail() {
+      const selectedEmployee = empSelect.value.trim();
+      if (!selectedEmployee) {
+        showStatus("⚠️ कृपया आधी कर्मचाऱ्याचे नाव निवडा आणि मग Help दाबा.", "red");
         return;
       }
 
-      if (decision === "approve") {
-        empSelect.value = "";
-        lastSelectedEmployee = "";
-        showStatus("🔄 Approve: '" + targetEmployee + "' ची निवड रिसेट झाली आहे. नवीन नाव निवडा.", "#0284c7");
-      } else {
-        empSelect.value = targetEmployee;
-        showStatus("ℹ️ Reject: '" + targetEmployee + "' ची निवड तशीच ठेवली आहे.", "#475569");
+      showStatus("📩 '" + selectedEmployee + "' साठी Help मेल पाठवला जात आहे...", "#d97706");
+
+      try {
+        await fetch(WEB_APP_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "requestEmployeeResetHelp",
+            employeeName: selectedEmployee,
+            adminEmail: ADMIN_EMAIL,
+            requestedAt: new Date().toLocaleString("en-IN")
+          })
+        });
+        showStatus("✅ '" + selectedEmployee + "' साठी Help मेल पाठवला आहे. Approve झाल्यावर रिसेट होईल.", "green");
+      } catch (err) {
+        showStatus("❌ Help मेल पाठवताना अडचण आली: " + err.message, "red");
       }
-
-      if (WEB_APP_URL) {
-        try {
-          await fetch(WEB_APP_URL, {
-            method: "POST",
-            body: JSON.stringify({
-              action: "employeeResetAction",
-              employeeName: targetEmployee,
-              decision: decision,
-              notifyEmail: ALERT_EMAIL,
-              timestamp: new Date().toISOString()
-            })
-          });
-        } catch (err) {
-          console.warn("Mail notification error:", err);
-        }
-      }
-    }
-
-    if (btnApproveReset) {
-      btnApproveReset.addEventListener("click", function () {
-        handleEmployeeAction("approve");
-      });
-    }
-
-    if (btnRejectKeep) {
-      btnRejectKeep.addEventListener("click", function () {
-        handleEmployeeAction("reject");
-      });
     }
 
     window.addEventListener("load", async function () {
@@ -419,8 +381,7 @@
               descriptor: liveData.descriptor,
               image: liveData.image,
               lat: loc.lat,
-              lng: loc.lng,
-              notifyEmail: ALERT_EMAIL
+              lng: loc.lng
             })
           });
           showStatus("✅ " + name + ", तुमचा चेहरा सेव्ह झाला आणि " + type + " नोंदवले गेले!", "green");
@@ -444,8 +405,7 @@
             type: type,
             image: liveData.image,
             lat: loc.lat,
-            lng: loc.lng,
-            notifyEmail: ALERT_EMAIL
+            lng: loc.lng
           })
         });
         showStatus("✅ " + name + ", तुमचे " + type + " यशस्वीरित्या नोंदवले गेले!", "green");
