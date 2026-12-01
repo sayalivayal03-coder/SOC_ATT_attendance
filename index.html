@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="mr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -137,12 +137,12 @@
       <text x="172" y="100" fill="#822422" font-family="Impact, 'Arial Black', sans-serif" font-size="38" letter-spacing="0.5">CONSTRUCTION</text>
     </svg>
 
-    <div class="header-title">अटेंडन्स सिस्टीम</div>
+    <div class="header-title">Attendance System</div>
 
-    <label for="employeeName"><strong>कर्मचाऱ्याचे नाव निवडा:</strong></label>
+    <label for="employeeName"><strong>Select Employee Name:</strong></label>
     <div class="name-row">
       <select id="employeeName">
-        <option value="">-- नाव निवडा --</option>
+        <option value="">-- Select Name --</option>
         <option value="Ammer Sayyed">Ammer Sayyed</option>
         <option value="Ankita Nipane">Ankita Nipane</option>
         <option value="Arun kharat">Arun kharat</option>
@@ -175,7 +175,7 @@
       <button type="button" class="main-btn btn-out" onclick="submitAttendance('Clock Out')">Clock Out</button>
     </div>
 
-    <div id="status">सिस्टीम सुरू होत आहे...</div>
+    <div id="status">Starting system...</div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
@@ -226,15 +226,15 @@
       statusBox.style.color = color || "#2c3e50";
     }
 
-    // Help बटन दाबल्यावर Admin मेलवर Profile Image Reset Approval रिक्वेस्ट पाठवणे
+    // Send Profile Image Reset approval request to Admin email when Help is clicked
     async function sendHelpMail() {
       const selectedEmployee = empSelect.value.trim();
       if (!selectedEmployee) {
-        showStatus("⚠️ कृपया आधी कर्मचाऱ्याचे नाव निवडा आणि मग Help दाबा.", "red");
+        showStatus("⚠️ Please select an employee name first and then click Help.", "red");
         return;
       }
 
-      showStatus("📩 '" + selectedEmployee + "' साठी Profile Reset Approval मेल पाठवला जात आहे...", "#d97706");
+      showStatus("📩 Sending Profile Reset approval email for '" + selectedEmployee + "'...", "#d97706");
 
       try {
         await fetch(WEB_APP_URL, {
@@ -247,18 +247,18 @@
             requestedAt: new Date().toLocaleString("en-IN")
           })
         });
-        showStatus("✅ '" + selectedEmployee + "' साठी Approval मेल (" + ADMIN_EMAIL + ") वर पाठवला आहे.", "green");
+        showStatus("✅ Approval email sent to (" + ADMIN_EMAIL + ") for '" + selectedEmployee + "'.", "green");
       } catch (err) {
-        showStatus("❌ Help मेल पाठवताना अडचण आली: " + err.message, "red");
+        showStatus("❌ Failed to send Help email: " + err.message, "red");
       }
     }
 
     window.addEventListener("load", async function () {
       drawFaceGuide("#4ade80");
-      showStatus("कॅमेरा सुरू होत आहे...", "#d35400");
+      showStatus("Starting camera...", "#d35400");
       await startCamera();
 
-      showStatus("फेस मॉडेल्स लोड होत आहेत...", "#d35400");
+      showStatus("Loading face models...", "#d35400");
       await loadFaceModels();
     });
 
@@ -270,7 +270,7 @@
         });
         video.srcObject = stream;
       } catch (err) {
-        showStatus("❌ कॅमेरा सुरू होऊ शकला नाही. कृपया कॅमेरा परवानगी (Allow) द्या.", "red");
+        showStatus("❌ Unable to start camera. Please allow camera permission.", "red");
       }
     }
 
@@ -285,9 +285,9 @@
           faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
         ]);
         modelsLoaded = true;
-        showStatus("✅ तयार आहे! तुमचे नाव निवडा.", "green");
+        showStatus("✅ Ready! Please select your name.", "green");
       } catch (e) {
-        showStatus("❌ फेस मॉडेल लोड झाले नाही. इंटरनेट तपासा.", "red");
+        showStatus("❌ Failed to load face models. Please check your internet connection.", "red");
       }
     }
 
@@ -314,7 +314,7 @@
 
     async function getLiveFaceData() {
       if (!modelsLoaded) {
-        showStatus("⏳ मॉडेल अजून लोड होत आहे, २ सेकंद थांबा...", "#d35400");
+        showStatus("⏳ Models are still loading, please wait 2 seconds...", "#d35400");
         return null;
       }
 
@@ -324,7 +324,7 @@
         .withFaceDescriptor();
 
       if (!detection) {
-        showStatus("⚠️ चेहरा स्पष्ट दिसत नाही! कॅमेऱ्यासमोर सरळ आणि उजेडात उभे राहा.", "red");
+        showStatus("⚠️ Face not clearly visible! Stand straight in good lighting in front of the camera.", "red");
         return null;
       }
 
@@ -351,16 +351,16 @@
     async function submitAttendance(type) {
       const name = empSelect ? empSelect.value.trim() : "";
       if (!name) {
-        showStatus("⚠️ कृपया आधी तुमचे नाव निवडा!", "red");
+        showStatus("⚠️ Please select your name first!", "red");
         return;
       }
 
       if (!WEB_APP_URL) {
-        showStatus("❌ कृपया कोडमध्ये Apps Script ची /exec लिंक टाका.", "red");
+        showStatus("❌ Please add the Apps Script /exec URL in the code.", "red");
         return;
       }
 
-      showStatus("🔍 चेहरा आणि लोकेशन तपासले जात आहे...", "#2980b9");
+      showStatus("🔍 Checking face and location...", "#2980b9");
 
       const liveData = await getLiveFaceData();
       if (!liveData) return;
@@ -372,7 +372,7 @@
         const faceJson = await faceRes.json();
 
         if (!faceJson.exists) {
-          showStatus("🆕 तुमची पहिलीच वेळ आहे. चेहरा नोंदवला जात आहे...", "#8e44ad");
+          showStatus("🆕 First-time entry. Registering face...", "#8e44ad");
           await fetch(WEB_APP_URL, {
             method: "POST",
             body: JSON.stringify({
@@ -385,7 +385,7 @@
               lng: loc.lng
             })
           });
-          showStatus("✅ " + name + ", तुमचा चेहरा सेव्ह झाला आणि " + type + " नोंदवले गेले!", "green");
+          showStatus("✅ " + name + ", your face is saved and " + type + " recorded!", "green");
           return;
         }
 
@@ -393,11 +393,11 @@
         const distance = getFaceDistance(savedDescriptor, liveData.descriptor);
 
         if (distance > MATCH_LIMIT) {
-          showStatus("❌ लॉगिन होऊ शकत नाही! तुमचा चेहरा \"" + name + "\" या नावाशी जुळत नाही.", "red");
+          showStatus("❌ Login failed! Your face does not match \"" + name + "\".", "red");
           return;
         }
 
-        showStatus("✅ चेहरा जुळला! अटेंडन्स सेव्ह होत आहे...", "green");
+        showStatus("✅ Face matched! Saving attendance...", "green");
         await fetch(WEB_APP_URL, {
           method: "POST",
           body: JSON.stringify({
@@ -409,9 +409,9 @@
             lng: loc.lng
           })
         });
-        showStatus("✅ " + name + ", तुमचे " + type + " यशस्वीरित्या नोंदवले गेले!", "green");
+        showStatus("✅ " + name + ", your " + type + " has been recorded successfully!", "green");
       } catch (error) {
-        showStatus("❌ सर्व्हरशी संपर्क तुटला: " + error.message, "red");
+        showStatus("❌ Server connection error: " + error.message, "red");
       }
     }
   </script>
