@@ -52,7 +52,7 @@
     }
     .btn-small {
       flex: 1;
-      padding: 8px 10px;
+      padding: 9px 12px;
       font-size: 13px;
       font-weight: 600;
       border: none;
@@ -128,7 +128,6 @@
 </head>
 <body>
   <div class="card">
-    <!-- Shree Om Construction Logo -->
     <svg class="logo" viewBox="0 0 420 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Shree Om Construction Logo">
       <g fill="#f07830">
         <path d="M22,26 H68 C82,26 90,34 90,45 C90,54 84,60 76,63 C86,66 93,74 93,85 C93,100 81,110 64,110 H16 V88 H60 C66,88 70,85 70,80 C70,75 66,72 58,72 H16 V54 H56 C63,54 67,51 67,46 C67,41 63,39 56,39 H16 Z" />
@@ -165,12 +164,11 @@
       <option value="Vikas Hiranwale">Vikas Hiranwale</option>
     </select>
 
-    <!-- फक्त निवडलेल्या कर्मचाऱ्याची निवड/स्थिती Reset करण्यासाठी Approve / Reject -->
     <div class="emp-reset-box">
-      <button type="button" class="btn-small btn-approve" onclick="handleEmployeeAction('approve')">
+      <button type="button" id="btnApproveReset" class="btn-small btn-approve">
         1. Approve (Reset Employee)
       </button>
-      <button type="button" class="btn-small btn-reject" onclick="handleEmployeeAction('reject')">
+      <button type="button" id="btnRejectKeep" class="btn-small btn-reject">
         2. Reject (Keep Same)
       </button>
     </div>
@@ -202,6 +200,8 @@
     const video = document.getElementById("video");
     const statusBox = document.getElementById("status");
     const guideCanvas = document.getElementById("guideOverlay");
+    const btnApproveReset = document.getElementById("btnApproveReset");
+    const btnRejectKeep = document.getElementById("btnRejectKeep");
 
     empSelect.addEventListener("change", function () {
       if (empSelect.value) {
@@ -243,7 +243,6 @@
       statusBox.style.color = color || "#2c3e50";
     }
 
-    // फक्त निवडलेल्या Employee साठी Approve / Reject लॉजिक + ईमेल अलर्ट
     async function handleEmployeeAction(decision) {
       const targetEmployee = empSelect.value.trim() || lastSelectedEmployee;
 
@@ -253,17 +252,14 @@
       }
 
       if (decision === "approve") {
-        // फक्त कर्मचाऱ्याची निवड रिसेट करतो (कॅमेरा/मॉडेल रीलोड करत नाही)
         empSelect.value = "";
         lastSelectedEmployee = "";
         showStatus("🔄 Approve: '" + targetEmployee + "' ची निवड रिसेट झाली आहे. नवीन नाव निवडा.", "#0284c7");
       } else {
-        // Reject केल्यावर निवड तशीच ठेवतो
         empSelect.value = targetEmployee;
         showStatus("ℹ️ Reject: '" + targetEmployee + "' ची निवड तशीच ठेवली आहे.", "#475569");
       }
 
-      // Apps Script द्वारे sayalivayal03@gmail.com वर माहिती पाठवणे
       if (WEB_APP_URL) {
         try {
           await fetch(WEB_APP_URL, {
@@ -280,6 +276,18 @@
           console.warn("Mail notification error:", err);
         }
       }
+    }
+
+    if (btnApproveReset) {
+      btnApproveReset.addEventListener("click", function () {
+        handleEmployeeAction("approve");
+      });
+    }
+
+    if (btnRejectKeep) {
+      btnRejectKeep.addEventListener("click", function () {
+        handleEmployeeAction("reject");
+      });
     }
 
     window.addEventListener("load", async function () {
