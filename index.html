@@ -180,9 +180,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwboAbOANEQSWNanlkboIWSOtRBFYQDqKIDmVKyJgw5hSBgF9Po-uFVMSzUls9TNpu0/exec";
+    const WEB_APP_URL = ""https://script.google.com/macros/s/AKfycbyW5pf2tgh4dkr4vzoNH42ayU3TaaS-A46Umi7TbI5vGO3Ewzc0VyhDCXMxutmyIDj8/exec";
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
-    const ADMIN_EMAIL = "sayalivayal03@gmail.com";
+    const ADMIN_EMAIL = "misexce.shreeomconstruction@gmail.com";
     const MATCH_LIMIT = 0.50;
 
     let modelsLoaded = false;
@@ -226,7 +226,7 @@
       statusBox.style.color = color || "#2c3e50";
     }
 
-    // Help बटन दाबल्यावर फक्त Admin मेलवर रिक्वेस्ट पाठवणे
+    // Help बटन दाबल्यावर Admin मेलवर Profile Image Reset Approval रिक्वेस्ट पाठवणे
     async function sendHelpMail() {
       const selectedEmployee = empSelect.value.trim();
       if (!selectedEmployee) {
@@ -234,19 +234,20 @@
         return;
       }
 
-      showStatus("📩 '" + selectedEmployee + "' साठी Help मेल पाठवला जात आहे...", "#d97706");
+      showStatus("📩 '" + selectedEmployee + "' साठी Profile Reset Approval मेल पाठवला जात आहे...", "#d97706");
 
       try {
         await fetch(WEB_APP_URL, {
           method: "POST",
           body: JSON.stringify({
             action: "requestEmployeeResetHelp",
+            requestType: "Profile Image Reset",
             employeeName: selectedEmployee,
             adminEmail: ADMIN_EMAIL,
             requestedAt: new Date().toLocaleString("en-IN")
           })
         });
-        showStatus("✅ '" + selectedEmployee + "' साठी Help मेल पाठवला आहे. Approve झाल्यावर रिसेट होईल.", "green");
+        showStatus("✅ '" + selectedEmployee + "' साठी Approval मेल (" + ADMIN_EMAIL + ") वर पाठवला आहे.", "green");
       } catch (err) {
         showStatus("❌ Help मेल पाठवताना अडचण आली: " + err.message, "red");
       }
