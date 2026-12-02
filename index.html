@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="mr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -108,15 +108,15 @@
 </head>
 <body>
   <div class="card">
-    <!-- तुमचा Company Logo -->
-    <img src="https://lh3.googleusercontent.com/d/1ol3Nw0KMQFcyMzdU6TGfS9OpNooxtDBg" alt="Shree Om Construction Logo" class="logo" />
+    <!-- Your Company Logo -->
+    <img src="Company logo.png" alt="Shree Om Construction Logo" class="logo" />
 
-    <div class="header-title">अटेंडन्स सिस्टीम</div>
+    <div class="header-title">Attendance System</div>
 
-    <label for="employeeName"><strong>कर्मचाऱ्याचे नाव निवडा:</strong></label>
+    <label for="employeeName"><strong>Select Employee Name:</strong></label>
     <div class="name-row">
       <select id="employeeName" onchange="onEmployeeSelected()">
-        <option value="">-- नाव निवडा --</option>
+        <option value="">-- Select Name --</option>
         <option value="Ammer Sayyed">Ammer Sayyed</option>
         <option value="Ankita Nipane">Ankita Nipane</option>
         <option value="Arun kharat">Arun kharat</option>
@@ -144,7 +144,7 @@
       <canvas id="guideOverlay" width="360" height="260"></canvas>
     </div>
 
-    <div id="status">सिस्टीम सुरू होत आहे...</div>
+    <div id="status">Starting system...</div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
@@ -201,11 +201,11 @@
     async function sendHelpMail() {
       const selectedEmployee = empSelect.value.trim();
       if (!selectedEmployee) {
-        showStatus("⚠️ कृपया आधी कर्मचाऱ्याचे नाव निवडा आणि मग Help दाबा.", "red");
+        showStatus("⚠️ Please select an employee name first and then click Help.", "red");
         return;
       }
 
-      showStatus("📩 '" + selectedEmployee + "' साठी Profile Reset Approval मेल पाठवला जात आहे...", "#d97706");
+      showStatus("📩 Sending Profile Reset Approval email for '" + selectedEmployee + "'...", "#d97706");
 
       try {
         await fetch(WEB_APP_URL, {
@@ -218,18 +218,18 @@
             requestedAt: new Date().toLocaleString("en-IN")
           })
         });
-        showStatus("✅ '" + selectedEmployee + "' साठी Approval मेल (" + ADMIN_EMAIL + ") वर पाठवला आहे.", "green");
+        showStatus("✅ Approval email for '" + selectedEmployee + "' sent to (" + ADMIN_EMAIL + ").", "green");
       } catch (err) {
-        showStatus("❌ Help मेल पाठवताना अडचण आली: " + err.message, "red");
+        showStatus("❌ Failed to send Help email: " + err.message, "red");
       }
     }
 
     window.addEventListener("load", async function () {
       drawFaceGuide("#4ade80");
-      showStatus("कॅमेरा आणि फेस मॉडेल्स सुरू होत आहेत...", "#d35400");
+      showStatus("Starting camera and face models...", "#d35400");
       await Promise.all([startCamera(), loadFaceModels()]);
       if (modelsLoaded) {
-        showStatus("✅ तयार आहे! तुमचे नाव निवडा (निवडताच आपोआप नोंद होईल).", "green");
+        showStatus("✅ Ready! Select your name (attendance will be marked automatically).", "green");
       }
     });
 
@@ -241,7 +241,7 @@
         });
         video.srcObject = stream;
       } catch (err) {
-        showStatus("❌ कॅमेरा सुरू होऊ शकला नाही. कृपया कॅमेरा परवानगी (Allow) द्या.", "red");
+        showStatus("❌ Unable to start camera. Please allow camera permission.", "red");
       }
     }
 
@@ -257,14 +257,14 @@
         ]);
         modelsLoaded = true;
       } catch (e) {
-        showStatus("❌ फेस मॉडेल लोड झाले नाही. इंटरनेट तपासा.", "red");
+        showStatus("❌ Failed to load face models. Please check your internet connection.", "red");
       }
     }
 
     function getCurrentLocation() {
       return new Promise((resolve, reject) => {
         if (!navigator.geolocation) {
-          reject(new Error("या डिव्हाइसवर Location (GPS) उपलब्ध नाही."));
+          reject(new Error("Location (GPS) is not available on this device."));
           return;
         }
         navigator.geolocation.getCurrentPosition(
@@ -272,18 +272,18 @@
             const lat = pos.coords.latitude.toFixed(6);
             const lng = pos.coords.longitude.toFixed(6);
             if (!lat || !lng) {
-              reject(new Error("लोकेशन निर्देशांक (Coordinates) मिळू शकले नाहीत."));
+              reject(new Error("Unable to retrieve location coordinates."));
               return;
             }
             resolve({ lat, lng });
           },
           (err) => {
             if (err && err.code === 1) {
-              reject(new Error("Location Permission नाकारली आहे. कृपया Location Allow करा."));
+              reject(new Error("Location permission denied. Please allow Location access."));
             } else if (err && err.code === 2) {
-              reject(new Error("GPS / Location सिग्नल मिळत नाही. Location चालू करा."));
+              reject(new Error("GPS / Location signal unavailable. Please turn on Location."));
             } else {
-              reject(new Error("लोकेशन मिळवताना वेळ संपला. कृपया पुन्हा नाव निवडा."));
+              reject(new Error("Location request timed out. Please select your name again."));
             }
           },
           { enableHighAccuracy: false, timeout: 5000, maximumAge: 30000 }
@@ -293,7 +293,7 @@
 
     async function getLiveFaceData() {
       if (!modelsLoaded) {
-        showStatus("⏳ मॉडेल लोड होत आहे, कृपया २ सेकंद थांबा...", "#d35400");
+        showStatus("⏳ Models are loading, please wait 2 seconds...", "#d35400");
         return null;
       }
 
@@ -303,7 +303,7 @@
         .withFaceDescriptor();
 
       if (!detection) {
-        showStatus("⚠️ चेहरा स्पष्ट दिसत नाही! सरळ पाहून नाव पुन्हा निवडा.", "red");
+        showStatus("⚠️ Face not clearly visible! Look straight ahead and select your name again.", "red");
         return null;
       }
 
@@ -342,12 +342,12 @@
       if (selectTimer) clearTimeout(selectTimer);
       const name = empSelect ? empSelect.value.trim() : "";
       if (!name) {
-        showStatus("✅ तयार आहे! तुमचे नाव निवडा.", "green");
+        showStatus("✅ Ready! Please select your name.", "green");
         return;
       }
       if (isProcessing) return;
 
-      showStatus("⚡ '" + name + "' साठी प्रक्रिया सुरू होत आहे...", "#2980b9");
+      showStatus("⚡ Starting process for '" + name + "'...", "#2980b9");
       selectTimer = setTimeout(() => {
         runInstantAttendance(name);
       }, 600);
@@ -359,7 +359,7 @@
 
       try {
         if (!WEB_APP_URL) {
-          showStatus("❌ कृपया कोडमध्ये Apps Script ची /exec लिंक टाका.", "red");
+          showStatus("❌ Please add the Apps Script /exec URL in the code.", "red");
           return;
         }
 
@@ -387,7 +387,7 @@
               lng: loc.lng
             })
           });
-          showStatus("✅ " + name + " — चेहरा सेव्ह व " + resolvedType + " पूर्ण! (" + loc.lat + ", " + loc.lng + ")", "green");
+          showStatus("✅ " + name + " — Face saved & " + resolvedType + " completed! (" + loc.lat + ", " + loc.lng + ")", "green");
           return;
         }
 
@@ -395,7 +395,7 @@
         const distance = getFaceDistance(savedDescriptor, liveData.descriptor);
 
         if (distance > MATCH_LIMIT) {
-          showStatus("❌ चेहरा '" + name + "' शी जुळत नाही!", "red");
+          showStatus("❌ Face does not match '" + name + "'!", "red");
           return;
         }
 
@@ -410,7 +410,7 @@
             lng: loc.lng
           })
         });
-        showStatus("✅ " + name + " — " + resolvedType + " यशस्वी! (" + loc.lat + ", " + loc.lng + ")", "green");
+        showStatus("✅ " + name + " — " + resolvedType + " successful! (" + loc.lat + ", " + loc.lng + ")", "green");
       } catch (error) {
         showStatus("❌ " + error.message, "red");
       } finally {
