@@ -101,23 +101,30 @@
       margin-top: 18px;
     }
     button.main-btn {
-      flex: 1;
-      padding: 12px 16px;
-      font-size: 15px;
-      font-weight: 600;
+      width: 100%;
+      padding: 13px 16px;
+      font-size: 16px;
+      font-weight: 700;
       border: none;
       border-radius: 8px;
       cursor: pointer;
       color: #ffffff;
+      background-color: #2563eb;
     }
-    .btn-in {
-      background-color: #16a34a;
-    }
-    .btn-out {
+    button.main-btn.is-out {
       background-color: #dc2626;
     }
+    button.main-btn.is-in {
+      background-color: #16a34a;
+    }
+    .mode-hint {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+    }
     #status {
-      margin-top: 16px;
+      margin-top: 14px;
       font-weight: 600;
       font-size: 14px;
       min-height: 24px;
@@ -141,7 +148,7 @@
 
     <label for="employeeName"><strong>कर्मचाऱ्याचे नाव निवडा:</strong></label>
     <div class="name-row">
-      <select id="employeeName">
+      <select id="employeeName" onchange="updateNextActionForEmployee()">
         <option value="">-- नाव निवडा --</option>
         <option value="Ammer Sayyed">Ammer Sayyed</option>
         <option value="Ankita Nipane">Ankita Nipane</option>
@@ -171,26 +178,78 @@
     </div>
 
     <div class="btn-group">
-      <button type="button" class="main-btn btn-in" onclick="submitAttendance('Clock In')">Clock In</button>
-      <button type="button" class="main-btn btn-out" onclick="submitAttendance('Clock Out')">Clock Out</button>
+      <button type="button" id="autoBtn" class="main-btn is-in" onclick="submitAutoAttendance()">
+        Auto Clock In / Out
+      </button>
     </div>
+    <div id="modeHint" class="mode-hint">नाव निवडल्यावर पुढील कृती (Clock In / Clock Out) आपोआप दिसेल.</div>
 
     <div id="status">सिस्टीम सुरू होत आहे...</div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwVUkqk9-ueJU1Zow97oYtF6KxYC3LtPfq16omnG4B-QBVh296uvkRSy92ofeWIngs/exec";
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwiC_9UzlgJNgnoiufFVdsyzBNSzs5aI9eIMMQcvEf5Z0TMrni2iVXTTk8XigW_ZeDH/exec";
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
     const ADMIN_EMAIL = "misexce.shreeomconstruction@gmail.com";
     const MATCH_LIMIT = 0.50;
 
     let modelsLoaded = false;
+    let nextAttendanceType = "Clock In";
 
     const empSelect = document.getElementById("employeeName");
     const video = document.getElementById("video");
     const statusBox = document.getElementById("status");
     const guideCanvas = document.getElementById("guideOverlay");
+    const autoBtn = document.getElementById("autoBtn");
+    const modeHint = document.getElementById("modeHint");
+
+    function setButtonMode(type) {
+      nextAttendanceType = type === "Clock Out" ? "Clock Out" : "Clock In";
+      if (nextAttendanceType === "Clock Out") {
+        autoBtn.innerText = "Clock Out करा (Auto)";
+        autoBtn.classList.remove("is-in");
+        autoBtn.classList.add("is-out");
+        modeHint.innerText = "तुमचा आजचा/सध्याचा Clock In झालेला आहे — पुढची नोंद Clock Out होईल.";
+      } else {
+        autoBtn.innerText = "Clock In करा (Auto)";
+        autoBtn.classList.remove("is-out");
+        autoBtn.classList.add("is-in");
+        modeHint.innerText = "पुढची नोंद Clock In होईल (आणि त्यानंतर पुढच्या वेळी आपोआप Clock Out होईल).";
+      }
+    }
+
+    async function detectNextTypeFromServer(name) {
+      try {
+        const res = await fetch(WEB_APP_URL + "?action=getStatus&name=" + encodeURIComponent(name));
+        const json = await res.json();
+        if (json && json.nextType === "Clock Out") {
+          return "Clock Out";
+        }
+        if (json && json.hasOpenClockIn === true) {
+          return "Clock Out";
+        }
+      } catch (_) {
+        // Apps Script मध्ये getStatus नसेल तर Clock In वर डिफॉल्ट ठेवा
+      }
+      return "Clock In";
+    }
+
+    async function updateNextActionForEmployee() {
+      const name = empSelect ? empSelect.value.trim() : "";
+      if (!name) {
+        nextAttendanceType = "Clock In";
+        autoBtn.innerText = "Auto Clock In / Out";
+        autoBtn.classList.remove("is-out");
+        autoBtn.classList.add("is-in");
+        modeHint.innerText = "नाव निवडल्यावर पुढील कृती (Clock In / Clock Out) आपोआप दिसेल.";
+        return;
+      }
+
+      modeHint.innerText = "स्थिती तपासली जात आहे...";
+      const detected = await detectNextTypeFromServer(name);
+      setButtonMode(detected);
+    }
 
     function drawFaceGuide(color) {
       if (!guideCanvas) return;
@@ -290,7 +349,6 @@
       }
     }
 
-    // Location मिळवणे — लोकेशन मिळाल्याशिवाय पुढे जाऊ देणार नाही
     function getCurrentLocation() {
       return new Promise((resolve, reject) => {
         if (!navigator.geolocation) {
@@ -357,7 +415,7 @@
       return Math.sqrt(sum);
     }
 
-    async function submitAttendance(type) {
+    async function submitAutoAttendance() {
       const name = empSelect ? empSelect.value.trim() : "";
       if (!name) {
         showStatus("⚠️ कृपया आधी तुमचे नाव निवडा!", "red");
@@ -375,12 +433,15 @@
       try {
         loc = await getCurrentLocation();
       } catch (locErr) {
-        showStatus("❌ " + locErr.message + " (Location शिवाय " + type + " होणार नाही)", "red");
+        showStatus("❌ " + locErr.message + " (Location शिवाय अटेंडन्स होणार नाही)", "red");
         return;
       }
 
       const liveData = await getLiveFaceData();
       if (!liveData) return;
+
+      const resolvedType = await detectNextTypeFromServer(name);
+      setButtonMode(resolvedType);
 
       try {
         const faceRes = await fetch(WEB_APP_URL + "?action=getFace&name=" + encodeURIComponent(name));
@@ -393,14 +454,15 @@
             body: JSON.stringify({
               action: "saveFaceAndAttendance",
               name: name,
-              type: type,
+              type: resolvedType,
               descriptor: liveData.descriptor,
               image: liveData.image,
               lat: loc.lat,
               lng: loc.lng
             })
           });
-          showStatus("✅ " + name + ", तुमचा चेहरा सेव्ह झाला आणि " + type + " नोंदवले गेले! (" + loc.lat + ", " + loc.lng + ")", "green");
+          showStatus("✅ " + name + ", तुमचा चेहरा सेव्ह झाला आणि " + resolvedType + " नोंदवले गेले! (" + loc.lat + ", " + loc.lng + ")", "green");
+          await updateNextActionForEmployee();
           return;
         }
 
@@ -412,19 +474,20 @@
           return;
         }
 
-        showStatus("✅ चेहरा जुळला! अटेंडन्स सेव्ह होत आहे...", "green");
+        showStatus("✅ चेहरा जुळला! " + resolvedType + " सेव्ह होत आहे...", "green");
         await fetch(WEB_APP_URL, {
           method: "POST",
           body: JSON.stringify({
             action: "markAttendance",
             name: name,
-            type: type,
+            type: resolvedType,
             image: liveData.image,
             lat: loc.lat,
             lng: loc.lng
           })
         });
-        showStatus("✅ " + name + ", तुमचे " + type + " यशस्वीरित्या नोंदवले गेले! (" + loc.lat + ", " + loc.lng + ")", "green");
+        showStatus("✅ " + name + ", तुमचे " + resolvedType + " यशस्वीरित्या नोंदवले गेले! (" + loc.lat + ", " + loc.lng + ")", "green");
+        await updateNextActionForEmployee();
       } catch (error) {
         showStatus("❌ सर्व्हरशी संपर्क तुटला: " + error.message, "red");
       }
