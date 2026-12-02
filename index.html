@@ -226,7 +226,6 @@
       statusBox.style.color = color || "#2c3e50";
     }
 
-    // Help बटन दाबल्यावर Admin मेलवर Profile Image Reset Approval रिक्वेस्ट पाठवणे
     async function sendHelpMail() {
       const selectedEmployee = empSelect.value.trim();
       if (!selectedEmployee) {
@@ -291,23 +290,33 @@
       }
     }
 
+    // Location मिळवणे — लोकेशन मिळाल्याशिवाय पुढे जाऊ देणार नाही
     function getCurrentLocation() {
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
         if (!navigator.geolocation) {
-          resolve({ lat: "", lng: "" });
+          reject(new Error("या डिव्हाइसवर Location (GPS) उपलब्ध नाही."));
           return;
         }
         navigator.geolocation.getCurrentPosition(
           (pos) => {
-            resolve({
-              lat: pos.coords.latitude.toFixed(6),
-              lng: pos.coords.longitude.toFixed(6)
-            });
+            const lat = pos.coords.latitude.toFixed(6);
+            const lng = pos.coords.longitude.toFixed(6);
+            if (!lat || !lng) {
+              reject(new Error("लोकेशन निर्देशांक (Coordinates) मिळू शकले नाहीत."));
+              return;
+            }
+            resolve({ lat, lng });
           },
-          () => {
-            resolve({ lat: "", lng: "" });
+          (err) => {
+            if (err && err.code === 1) {
+              reject(new Error("Location Permission नाकारली गेली आहे. कृपया ब्राउझर/मोबाईलमध्ये Location Allow करा."));
+            } else if (err && err.code === 2) {
+              reject(new Error("GPS / Location सिग्नल मिळत नाही. कृपया Location (GPS) चालू करा."));
+            } else {
+              reject(new Error("लोकेशन मिळवताना वेळ संपला किंवा अडचण आली. कृपया पुन्हा प्रयत्न करा."));
+            }
           },
-          { enableHighAccuracy: true, timeout: 7000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       });
     }
@@ -360,12 +369,18 @@
         return;
       }
 
-      showStatus("🔍 चेहरा आणि लोकेशन तपासले जात आहे...", "#2980b9");
+      showStatus("📍 लोकेशन आणि चेहरा तपासला जात आहे...", "#2980b9");
+
+      let loc;
+      try {
+        loc = await getCurrentLocation();
+      } catch (locErr) {
+        showStatus("❌ " + locErr.message + " (Location शिवाय " + type + " होणार नाही)", "red");
+        return;
+      }
 
       const liveData = await getLiveFaceData();
       if (!liveData) return;
-
-      const loc = await getCurrentLocation();
 
       try {
         const faceRes = await fetch(WEB_APP_URL + "?action=getFace&name=" + encodeURIComponent(name));
@@ -385,7 +400,7 @@
               lng: loc.lng
             })
           });
-          showStatus("✅ " + name + ", तुमचा चेहरा सेव्ह झाला आणि " + type + " नोंदवले गेले!", "green");
+          showStatus("✅ " + name + ", तुमचा चेहरा सेव्ह झाला आणि " + type + " नोंदवले गेले! (" + loc.lat + ", " + loc.lng + ")", "green");
           return;
         }
 
@@ -409,7 +424,7 @@
             lng: loc.lng
           })
         });
-        showStatus("✅ " + name + ", तुमचे " + type + " यशस्वीरित्या नोंदवले गेले!", "green");
+        showStatus("✅ " + name + ", तुमचे " + type + " यशस्वीरित्या नोंदवले गेले! (" + loc.lat + ", " + loc.lng + ")", "green");
       } catch (error) {
         showStatus("❌ सर्व्हरशी संपर्क तुटला: " + error.message, "red");
       }
