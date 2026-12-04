@@ -108,7 +108,6 @@
 </head>
 <body>
   <div class="card">
-    <!-- Your Company Logo -->
     <img src="https://lh3.googleusercontent.com/d/1ol3Nw0KMQFcyMzdU6TGfS9OpNooxtDBg" alt="Shree Om Construction Logo" class="logo" />
 
     <div class="header-title">Attendance System</div>
@@ -156,7 +155,7 @@
 
     let modelsLoaded = false;
     let isProcessing = false;
-    let selectTimer = null;
+    let cachedLocation = null;
 
     const empSelect = document.getElementById("employeeName");
     const video = document.getElementById("video");
@@ -224,13 +223,42 @@
       }
     }
 
+    function warmUpLocation() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          cachedLocation = {
+            lat: pos.coords.latitude.toFixed(6),
+            lng: pos.coords.longitude.toFixed(6)
+          };
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+      );
+    }
+
     window.addEventListener("load", async function () {
       drawFaceGuide("#4ade80");
       showStatus("Starting camera and face models...", "#d35400");
+      warmUpLocation();
       await Promise.all([startCamera(), loadFaceModels()]);
-      if (modelsLoaded) {
-        showStatus("✅ Ready! Select your name (attendance will be marked automatically).", "green");
+
+      if (!modelsLoaded) return;
+
+      const params = new URLSearchParams(window.location.search);
+      const urlEmp = (params.get("emp") || "").trim();
+      if (urlEmp) {
+        const matchOption = Array.from(empSelect.options).find(
+          (opt) => opt.value.toLowerCase() === urlEmp.toLowerCase()
+        );
+        if (matchOption) {
+          empSelect.value = matchOption.value;
+          runInstantAttendance(matchOption.value);
+          return;
+        }
       }
+
+      showStatus("✅ Ready! Select your name (attendance will be marked automatically).", "green");
     });
 
     async function startCamera() {
@@ -263,21 +291,24 @@
 
     function getCurrentLocation() {
       return new Promise((resolve, reject) => {
+        if (cachedLocation) {
+          resolve(cachedLocation);
+        }
         if (!navigator.geolocation) {
-          reject(new Error("Location (GPS) is not available on this device."));
+          if (!cachedLocation) reject(new Error("Location (GPS) is not available on this device."));
           return;
         }
         navigator.geolocation.getCurrentPosition(
           (pos) => {
-            const lat = pos.coords.latitude.toFixed(6);
-            const lng = pos.coords.longitude.toFixed(6);
-            if (!lat || !lng) {
-              reject(new Error("Unable to retrieve location coordinates."));
-              return;
-            }
-            resolve({ lat, lng });
+            const loc = {
+              lat: pos.coords.latitude.toFixed(6),
+              lng: pos.coords.longitude.toFixed(6)
+            };
+            cachedLocation = loc;
+            if (!cachedLocation) resolve(loc);
           },
           (err) => {
+            if (cachedLocation) return;
             if (err && err.code === 1) {
               reject(new Error("Location permission denied. Please allow Location access."));
             } else if (err && err.code === 2) {
@@ -286,7 +317,7 @@
               reject(new Error("Location request timed out. Please select your name again."));
             }
           },
-          { enableHighAccuracy: false, timeout: 5000, maximumAge: 30000 }
+          { enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 }
         );
       });
     }
@@ -297,10 +328,15 @@
         return null;
       }
 
-      const detection = await faceapi
-        .detectSingleFace(video, tinyOpts)
-        .withFaceLandmarks()
-        .withFaceDescriptor();
+      let detection = null;
+      for (let i = 0; i < 3; i++) {
+        detection = await faceapi
+          .detectSingleFace(video, tinyOpts)
+          .withFaceLandmarks()
+          .withFaceDescriptor();
+        if (detection) break;
+        await new Promise((r) => setTimeout(r, 150));
+      }
 
       if (!detection) {
         showStatus("⚠️ Face not clearly visible! Look straight ahead and select your name again.", "red");
@@ -308,10 +344,10 @@
       }
 
       const canvas = document.createElement("canvas");
-      canvas.width = 240;
-      canvas.height = 180;
+      canvas.width = 200;
+      canvas.height = 150;
       canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-      const imageBase64 = canvas.toDataURL("image/jpeg", 0.5);
+      const imageBase64 = canvas.toDataURL("image/jpeg", 0.4);
 
       return {
         descriptor: Array.from(detection.descriptor),
@@ -339,23 +375,19 @@
     }
 
     function onEmployeeSelected() {
-      if (selectTimer) clearTimeout(selectTimer);
       const name = empSelect ? empSelect.value.trim() : "";
       if (!name) {
         showStatus("✅ Ready! Please select your name.", "green");
         return;
       }
       if (isProcessing) return;
-
-      showStatus("⚡ Starting process for '" + name + "'...", "#2980b9");
-      selectTimer = setTimeout(() => {
-        runInstantAttendance(name);
-      }, 600);
+      runInstantAttendance(name);
     }
 
     async function runInstantAttendance(name) {
       if (isProcessing) return;
       isProcessing = true;
+      showStatus("⚡ Verifying '" + name + "'...", "#2980b9");
 
       try {
         if (!WEB_APP_URL) {
