@@ -153,6 +153,11 @@
     const ADMIN_EMAIL = "misexce.shreeomconstruction@gmail.com";
     const MATCH_LIMIT = 0.50;
 
+    // Uniform Days: Monday (1), Tuesday (2), Saturday (6)
+    const UNIFORM_DAYS = [1, 2, 6];
+    // Uniform Day वर uniform नसल्यास attendance थांबवायचे असल्यास true करा
+    const STRICT_UNIFORM_ON_UNIFORM_DAYS = false;
+
     let modelsLoaded = false;
     let isProcessing = false;
     let cachedLocation = null;
@@ -162,6 +167,15 @@
     const statusBox = document.getElementById("status");
     const guideCanvas = document.getElementById("guideOverlay");
     const tinyOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
+
+    function getDayInfo() {
+      const now = new Date();
+      const dayNum = now.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+      const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const dayName = dayNames[dayNum];
+      const isUniformDay = UNIFORM_DAYS.includes(dayNum);
+      return { dayNum, dayName, isUniformDay };
+    }
 
     function drawFaceGuide(color) {
       if (!guideCanvas) return;
@@ -195,6 +209,110 @@
     function showStatus(msg, color) {
       statusBox.innerText = msg;
       statusBox.style.color = color || "#2c3e50";
+    }
+
+    // Dark Uniform, White Shirt आणि Orange Logo तपासणारे जलद फंक्शन
+    function analyzeUniformAndLogo(canvas, box) {
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      const dayInfo = getDayInfo();
+
+      const startX = box ? Math.max(0, Math.floor(box.x - box.width * 0.35)) : Math.floor(w * 0.2);
+      const endX = box ? Math.min(w, Math.floor(box.x + box.width * 1.35)) : Math.floor(w * 0.8);
+      const startY = box ? Math.min(h - 10, Math.floor(box.y + box.height * 1.05)) : Math.floor(h * 0.65);
+      const endY = h;
+
+      const regionW = Math.max(1, endX - startX);
+      const regionH = Math.max(1, endY - startY);
+      const data = ctx.getImageData(startX, startY, regionW, regionH).data;
+
+      let totalPixels = 0;
+      let darkUniformPixels = 0;
+      let whiteShirtPixels = 0;
+      let orangeLogoPixels = 0;
+
+      for (let y = 0; y < regionH; y += 2) {
+        for (let x = 0; x < regionW; x += 2) {
+          const idx = (y * regionW + x) * 4;
+          const r = data[idx];
+          const g = data[idx + 1];
+          const b = data[idx + 2];
+          totalPixels++;
+
+          // Dark navy / charcoal uniform
+          if (r < 85 && g < 95 && b < 115 && (r + g + b) < 250) {
+            darkUniformPixels++;
+          }
+
+          // White shirt (उच्च R, G, B आणि कमी रंगछटा फरक)
+          const maxC = Math.max(r, g, b);
+          const minC = Math.min(r, g, b);
+          if (r > 185 && g > 185 && b > 185 && (maxC - minC) < 35) {
+            whiteShirtPixels++;
+          }
+
+          // Orange logo (#f97316 / #ea580c सारखा केशरी रंग)
+          if (r > 180 && g >= 55 && g <= 165 && b < 70 && (r - b) > 120) {
+            orangeLogoPixels++;
+          }
+        }
+      }
+
+      const darkRatio = totalPixels > 0 ? darkUniformPixels / totalPixels : 0;
+      const whiteRatio = totalPixels > 0 ? whiteShirtPixels / totalPixels : 0;
+      const orangeRatio = totalPixels > 0 ? orangeLogoPixels / totalPixels : 0;
+
+      const hasDarkUniform = darkRatio >= 0.35;
+      const hasWhiteShirt = whiteRatio >= 0.35;
+      const hasUniformColor = hasDarkUniform || hasWhiteShirt;
+      const hasOrangeLogo = orangeRatio >= 0.015;
+
+      let detectedShirtType = "None";
+      if (hasDarkUniform && hasWhiteShirt) {
+        detectedShirtType = darkRatio >= whiteRatio ? "Dark Uniform" : "White Shirt";
+      } else if (hasDarkUniform) {
+        detectedShirtType = "Dark Uniform";
+      } else if (hasWhiteShirt) {
+        detectedShirtType = "White Shirt";
+      }
+
+      // Uniform Score गणना (0 ते 100)
+      let uniformScore = 0;
+      if (hasUniformColor && hasOrangeLogo) {
+        uniformScore = 100;
+      } else if (hasUniformColor) {
+        uniformScore = 70;
+      } else if (hasOrangeLogo) {
+        uniformScore = 40;
+      } else if (!dayInfo.isUniformDay) {
+        uniformScore = 100; // Mon/Tue/Sat नसल्यास non-uniform दिवशी full score
+      }
+
+      let uniformStatus = "Not Detected";
+      if (hasUniformColor && hasOrangeLogo) {
+        uniformStatus = "Verified (" + detectedShirtType + " + Orange Logo)";
+      } else if (hasUniformColor) {
+        uniformStatus = detectedShirtType + " (Logo Missing)";
+      } else if (hasOrangeLogo) {
+        uniformStatus = "Orange Logo Only";
+      } else if (!dayInfo.isUniformDay) {
+        uniformStatus = "Not Required (" + dayInfo.dayName + ")";
+      }
+
+      const uniformSummary = uniformScore + "% | " + uniformStatus;
+
+      return {
+        dayName: dayInfo.dayName,
+        isUniformDay: dayInfo.isUniformDay,
+        hasUniformColor,
+        hasOrangeLogo,
+        detectedShirtType,
+        uniformStatus,
+        logoDetected: hasOrangeLogo ? "Yes" : "No",
+        uniformScore,
+        uniformSummary
+      };
     }
 
     async function sendHelpMail() {
@@ -258,7 +376,11 @@
         }
       }
 
-      showStatus("✅ Ready! Select your name (attendance will be marked automatically).", "green");
+      const dayInfo = getDayInfo();
+      const dayNote = dayInfo.isUniformDay
+        ? "Uniform Day (" + dayInfo.dayName + ": Mon/Tue/Sat)"
+        : "Non-Uniform Day (" + dayInfo.dayName + ")";
+      showStatus("✅ Ready! " + dayNote + " — Select your name.", "green");
     });
 
     async function startCamera() {
@@ -347,11 +469,24 @@
       canvas.width = 200;
       canvas.height = 150;
       canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const vw = video.videoWidth || 320;
+      const vh = video.videoHeight || 240;
+      const rawBox = detection.detection.box;
+      const scaledBox = {
+        x: (rawBox.x / vw) * canvas.width,
+        y: (rawBox.y / vh) * canvas.height,
+        width: (rawBox.width / vw) * canvas.width,
+        height: (rawBox.height / vh) * canvas.height
+      };
+
+      const uniformInfo = analyzeUniformAndLogo(canvas, scaledBox);
       const imageBase64 = canvas.toDataURL("image/jpeg", 0.4);
 
       return {
         descriptor: Array.from(detection.descriptor),
-        image: imageBase64
+        image: imageBase64,
+        uniformInfo
       };
     }
 
@@ -404,6 +539,28 @@
 
         if (!liveData) return;
 
+        const u = liveData.uniformInfo;
+        if (STRICT_UNIFORM_ON_UNIFORM_DAYS && u.isUniformDay && (!u.hasUniformColor || !u.hasOrangeLogo)) {
+          showStatus(
+            "⚠️ Uniform Day (" + u.dayName + "): Uniform / Orange Logo not detected!",
+            "red"
+          );
+          return;
+        }
+
+        const payloadBase = {
+          name: name,
+          type: resolvedType,
+          image: liveData.image,
+          lat: loc.lat,
+          lng: loc.lng,
+          uniformScore: u.uniformScore,
+          uniformSummary: u.uniformSummary,
+          uniformStatus: u.uniformStatus,
+          logoDetected: u.logoDetected,
+          uniformDay: u.dayName
+        };
+
         const faceJson = await faceRes.json();
 
         if (!faceJson.exists) {
@@ -411,15 +568,14 @@
             method: "POST",
             body: JSON.stringify({
               action: "saveFaceAndAttendance",
-              name: name,
-              type: resolvedType,
               descriptor: liveData.descriptor,
-              image: liveData.image,
-              lat: loc.lat,
-              lng: loc.lng
+              ...payloadBase
             })
           });
-          showStatus("✅ " + name + " — Face saved & " + resolvedType + " completed! (" + loc.lat + ", " + loc.lng + ")", "green");
+          showStatus(
+            "✅ " + name + " — Face saved & " + resolvedType + " (" + u.uniformSummary + ")",
+            "green"
+          );
           return;
         }
 
@@ -435,14 +591,13 @@
           method: "POST",
           body: JSON.stringify({
             action: "markAttendance",
-            name: name,
-            type: resolvedType,
-            image: liveData.image,
-            lat: loc.lat,
-            lng: loc.lng
+            ...payloadBase
           })
         });
-        showStatus("✅ " + name + " — " + resolvedType + " successful! (" + loc.lat + ", " + loc.lng + ")", "green");
+        showStatus(
+          "✅ " + name + " — " + resolvedType + " successful! (" + u.uniformSummary + ")",
+          "green"
+        );
       } catch (error) {
         showStatus("❌ " + error.message, "red");
       } finally {
