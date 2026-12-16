@@ -153,6 +153,9 @@
     const ADMIN_EMAIL = "misexce.shreeomconstruction@gmail.com";
     const MATCH_LIMIT = 0.50;
 
+    // Uniform Days: 1 = Monday, 4 = Thursday, 6 = Saturday
+    const UNIFORM_DAYS = [1, 4, 6];
+
     let modelsLoaded = false;
     let isProcessing = false;
     let cachedLocation = null;
@@ -162,6 +165,64 @@
     const statusBox = document.getElementById("status");
     const guideCanvas = document.getElementById("guideOverlay");
     const tinyOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
+
+    function isUniformDayToday() {
+      const day = new Date().getDay(); // 0=Sun, 1=Mon, ..., 4=Thu, ..., 6=Sat
+      return UNIFORM_DAYS.includes(day);
+    }
+
+    // Chest/Shirt area check for dark navy/charcoal shirt + orange logo accent
+    function detectUniformFromVideo() {
+      if (!video || video.readyState < 2) return false;
+
+      const c = document.createElement("canvas");
+      c.width = 160;
+      c.height = 120;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(video, 0, 0, c.width, c.height);
+
+      // Check lower-middle region (shirt / chest area)
+      const startX = Math.floor(c.width * 0.25);
+      const startY = Math.floor(c.height * 0.58);
+      const w = Math.floor(c.width * 0.50);
+      const h = Math.floor(c.height * 0.36);
+
+      const img = ctx.getImageData(startX, startY, w, h).data;
+      let totalPixels = 0;
+      let darkShirtPixels = 0;
+      let orangeLogoPixels = 0;
+
+      for (let i = 0; i < img.length; i += 4) {
+        const r = img[i];
+        const g = img[i + 1];
+        const b = img[i + 2];
+        totalPixels++;
+
+        // Dark navy / dark charcoal fabric
+        const brightness = (r + g + b) / 3;
+        if (brightness < 75 && b >= r - 12) {
+          darkShirtPixels++;
+        }
+
+        // Orange logo color (#f97316 / #ea580c range)
+        if (r > 165 && g > 55 && g < 150 && b < 70 && (r - b) > 95) {
+          orangeLogoPixels++;
+        }
+      }
+
+      if (totalPixels === 0) return false;
+      const darkRatio = darkShirtPixels / totalPixels;
+      const hasOrangeAccent = orangeLogoPixels >= 8;
+
+      return darkRatio >= 0.38 || (darkRatio >= 0.22 && hasOrangeAccent);
+    }
+
+    function getUniformFlagForAttendance() {
+      if (!isUniformDayToday()) {
+        return "N";
+      }
+      return detectUniformFromVideo() ? "U" : "N";
+    }
 
     function drawFaceGuide(color) {
       if (!guideCanvas) return;
@@ -293,9 +354,10 @@
       return new Promise((resolve, reject) => {
         if (cachedLocation) {
           resolve(cachedLocation);
+          return;
         }
         if (!navigator.geolocation) {
-          if (!cachedLocation) reject(new Error("Location (GPS) is not available on this device."));
+          reject(new Error("Location (GPS) is not available on this device."));
           return;
         }
         navigator.geolocation.getCurrentPosition(
@@ -305,10 +367,9 @@
               lng: pos.coords.longitude.toFixed(6)
             };
             cachedLocation = loc;
-            if (!cachedLocation) resolve(loc);
+            resolve(loc);
           },
           (err) => {
-            if (cachedLocation) return;
             if (err && err.code === 1) {
               reject(new Error("Location permission denied. Please allow Location access."));
             } else if (err && err.code === 2) {
@@ -405,12 +466,15 @@
 
         if (!liveData) return;
 
+        const uniformFlag = getUniformFlagForAttendance();
+
         const payloadBase = {
           name: name,
           type: resolvedType,
           image: liveData.image,
           lat: loc.lat,
-          lng: loc.lng
+          lng: loc.lng,
+          uniformStatus: uniformFlag
         };
 
         const faceJson = await faceRes.json();
@@ -424,7 +488,7 @@
               ...payloadBase
             })
           });
-          showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful!", "green");
+          showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful! (Uniform: " + uniformFlag + ")", "green");
           return;
         }
 
@@ -443,7 +507,7 @@
             ...payloadBase
           })
         });
-        showStatus("✅ " + name + " — " + resolvedType + " successful!", "green");
+        showStatus("✅ " + name + " — " + resolvedType + " successful! (Uniform: " + uniformFlag + ")", "green");
       } catch (error) {
         showStatus("❌ " + error.message, "red");
       } finally {
