@@ -148,13 +148,14 @@
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw-jIXV6DTkVh_6VcxVjz6X7BhM13B79_OPPA0NmRarBSMRt_rlQk2b8V9kEFiOIUeI/exec";
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycby1dV28zFV0SCLj8K4R_prQr-uzRkSVz4jtLDL1Y2qibKhH5HR--pIqPk8_LyvuPBFy/exec";
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
     const ADMIN_EMAIL = "misexce.shreeomconstruction@gmail.com";
     const MATCH_LIMIT = 0.50;
 
     // Uniform Days: 1 = Monday, 4 = Thursday, 6 = Saturday
-    const UNIFORM_DAYS = [1, 4, 6];
+    // (बुधवारी टेस्टिंगसाठी 3 ठेवला आहे; प्रत्यक्ष वापरासाठी [1, 4, 6] करा)
+    const UNIFORM_DAYS = [1, 3, 4, 6];
 
     let modelsLoaded = false;
     let isProcessing = false;
@@ -171,7 +172,6 @@
       return UNIFORM_DAYS.includes(day);
     }
 
-    // Chest/Shirt area check for dark navy/charcoal shirt + orange logo accent
     function detectUniformFromVideo() {
       if (!video || video.readyState < 2) return false;
 
@@ -181,11 +181,11 @@
       const ctx = c.getContext("2d");
       ctx.drawImage(video, 0, 0, c.width, c.height);
 
-      // Check lower-middle region (shirt / chest area)
-      const startX = Math.floor(c.width * 0.25);
-      const startY = Math.floor(c.height * 0.58);
-      const w = Math.floor(c.width * 0.50);
-      const h = Math.floor(c.height * 0.36);
+      // खांद्यापासून खालचा पूर्ण भाग (x: 15% ते 85%, y: 55% ते 98%) तपासणे
+      const startX = Math.floor(c.width * 0.15);
+      const startY = Math.floor(c.height * 0.55);
+      const w = Math.floor(c.width * 0.70);
+      const h = Math.floor(c.height * 0.43);
 
       const img = ctx.getImageData(startX, startY, w, h).data;
       let totalPixels = 0;
@@ -198,30 +198,32 @@
         const b = img[i + 2];
         totalPixels++;
 
-        // Dark navy / dark charcoal fabric
         const brightness = (r + g + b) / 3;
-        if (brightness < 75 && b >= r - 12) {
+        if (brightness < 85) {
           darkShirtPixels++;
         }
 
-        // Orange logo color (#f97316 / #ea580c range)
-        if (r > 165 && g > 55 && g < 150 && b < 70 && (r - b) > 95) {
+        // ऑरेंज लोगोचा रंग तपासणे
+        if (r > 140 && g > 40 && g < 155 && b < 85 && (r - b) > 75) {
           orangeLogoPixels++;
         }
       }
 
       if (totalPixels === 0) return false;
       const darkRatio = darkShirtPixels / totalPixels;
-      const hasOrangeAccent = orangeLogoPixels >= 8;
+      const hasOrangeAccent = orangeLogoPixels >= 5;
 
-      return darkRatio >= 0.38 || (darkRatio >= 0.22 && hasOrangeAccent);
+      return hasOrangeAccent || darkRatio >= 0.35;
     }
 
-    function getUniformFlagForAttendance() {
+    function getUniformDetails() {
       if (!isUniformDayToday()) {
-        return "N";
+        return { flag: "N", label: "No" };
       }
-      return detectUniformFromVideo() ? "U" : "N";
+      const worn = detectUniformFromVideo();
+      return worn
+        ? { flag: "U", label: "You wear uniform" }
+        : { flag: "N", label: "No" };
     }
 
     function drawFaceGuide(color) {
@@ -466,7 +468,7 @@
 
         if (!liveData) return;
 
-        const uniformFlag = getUniformFlagForAttendance();
+        const uniformInfo = getUniformDetails();
 
         const payloadBase = {
           name: name,
@@ -474,7 +476,7 @@
           image: liveData.image,
           lat: loc.lat,
           lng: loc.lng,
-          uniformStatus: uniformFlag
+          uniformStatus: uniformInfo.flag
         };
 
         const faceJson = await faceRes.json();
@@ -488,7 +490,7 @@
               ...payloadBase
             })
           });
-          showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful! (Uniform: " + uniformFlag + ")", "green");
+          showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
           return;
         }
 
@@ -507,7 +509,7 @@
             ...payloadBase
           })
         });
-        showStatus("✅ " + name + " — " + resolvedType + " successful! (Uniform: " + uniformFlag + ")", "green");
+        showStatus("✅ " + name + " — " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
       } catch (error) {
         showStatus("❌ " + error.message, "red");
       } finally {
