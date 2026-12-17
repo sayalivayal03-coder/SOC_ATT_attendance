@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Employee Attendance & Face Verification - Shree Om Construction</title>
+  <title>Employee Attendance & Live Location - Shree Om Construction</title>
   <style>
+    * {
+      box-sizing: border-box;
+    }
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       text-align: center;
@@ -15,7 +18,7 @@
     }
     .card {
       max-width: 440px;
-      margin: 20px auto;
+      margin: 16px auto;
       background: #ffffff;
       padding: 24px;
       border-radius: 14px;
@@ -23,14 +26,14 @@
     }
     .logo {
       display: block;
-      max-width: 260px;
+      max-width: 240px;
       width: 100%;
       height: auto;
-      margin: 0 auto 14px;
+      margin: 0 auto 12px;
       object-fit: contain;
     }
     .header-title {
-      margin-bottom: 14px;
+      margin-bottom: 16px;
       font-weight: 700;
       font-size: 20px;
       color: #1a365d;
@@ -67,11 +70,46 @@
       background-color: #d97706;
       color: #ffffff;
     }
+    .action-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .btn-clock {
+      flex: 1;
+      padding: 11px 12px;
+      font-size: 15px;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      color: #ffffff;
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+    .btn-clock:active {
+      transform: scale(0.98);
+    }
+    .btn-clock:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-in {
+      background-color: #16a34a;
+    }
+    .btn-in:hover:not(:disabled) {
+      background-color: #15803d;
+    }
+    .btn-out {
+      background-color: #dc2626;
+    }
+    .btn-out:hover:not(:disabled) {
+      background-color: #b91c1c;
+    }
     .camera-wrapper {
       position: relative;
       width: 100%;
       max-width: 360px;
-      height: 260px;
+      height: 240px;
       margin: 0 auto;
       border-radius: 12px;
       border: 2px solid #cbd5e1;
@@ -97,8 +135,52 @@
       pointer-events: none;
       display: block;
     }
+    .loc-box {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #334155;
+      background: #f1f5f9;
+      padding: 8px 12px;
+      border-radius: 8px;
+      text-align: left;
+    }
+    .tracking-badge {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #475569;
+    }
+    .tracking-badge.active {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .map-box {
+      margin-top: 12px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      display: none;
+    }
+    .map-box iframe {
+      width: 100%;
+      height: 200px;
+      border: 0;
+      display: block;
+    }
+    .map-link {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #2563eb;
+      text-decoration: none;
+    }
     #status {
-      margin-top: 16px;
+      margin-top: 14px;
       font-weight: 600;
       font-size: 14px;
       min-height: 24px;
@@ -110,11 +192,11 @@
   <div class="card">
     <img src="https://lh3.googleusercontent.com/d/1ol3Nw0KMQFcyMzdU6TGfS9OpNooxtDBg" alt="Shree Om Construction Logo" class="logo" />
 
-    <div class="header-title">Attendance System</div>
+    <div class="header-title">Attendance & Live Location</div>
 
     <label for="employeeName"><strong>Select Employee Name:</strong></label>
     <div class="name-row">
-      <select id="employeeName" onchange="onEmployeeSelected()">
+      <select id="employeeName" onchange="onEmployeeChange()">
         <option value="">-- Select Name --</option>
         <option value="Ammer Sayyed">Ammer Sayyed</option>
         <option value="Ankita Nipane">Ankita Nipane</option>
@@ -138,10 +220,27 @@
       <button type="button" class="btn-help" onclick="sendHelpMail()">Help</button>
     </div>
 
+    <div class="action-row">
+      <button type="button" id="btnClockIn" class="btn-clock btn-in" onclick="submitAttendance('Clock In')">
+        Clock In (Log In)
+      </button>
+      <button type="button" id="btnClockOut" class="btn-clock btn-out" onclick="submitAttendance('Clock Out')">
+        Clock Out (Log Out)
+      </button>
+    </div>
+
     <div class="camera-wrapper">
       <video id="video" autoplay playsinline muted></video>
-      <canvas id="guideOverlay" width="360" height="260"></canvas>
+      <canvas id="guideOverlay" width="360" height="240"></canvas>
     </div>
+
+    <div id="locationInfo" class="loc-box">📍 Location: Fetching GPS...</div>
+    <div id="trackingBadge" class="tracking-badge">Live Tracking: OFF</div>
+
+    <div id="mapBox" class="map-box">
+      <iframe id="mapFrame" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    </div>
+    <a id="mapExternalLink" class="map-link" href="#" target="_blank" style="display:none;">🗺️ Open Live Location in Google Maps</a>
 
     <div id="status">Starting system...</div>
   </div>
@@ -153,78 +252,27 @@
     const ADMIN_EMAIL = "misexce.shreeomconstruction@gmail.com";
     const MATCH_LIMIT = 0.50;
 
-    // Uniform Days: 1 = Monday, 4 = Thursday, 6 = Saturday
-    // (बुधवारी टेस्टिंगसाठी 3 ठेवला आहे; प्रत्यक्ष वापरासाठी [1, 4, 6] करा)
-    const UNIFORM_DAYS = [1, 3, 4, 6];
+    // Live tracking interval after Clock In (30 seconds = 30000 ms)
+    const LIVE_TRACK_INTERVAL_MS = 30000;
 
     let modelsLoaded = false;
     let isProcessing = false;
     let cachedLocation = null;
+    let liveTrackTimer = null;
+    let activeTrackingEmployee = null;
 
     const empSelect = document.getElementById("employeeName");
     const video = document.getElementById("video");
     const statusBox = document.getElementById("status");
+    const locBox = document.getElementById("locationInfo");
+    const trackingBadge = document.getElementById("trackingBadge");
+    const mapBox = document.getElementById("mapBox");
+    const mapFrame = document.getElementById("mapFrame");
+    const mapExternalLink = document.getElementById("mapExternalLink");
     const guideCanvas = document.getElementById("guideOverlay");
+    const btnIn = document.getElementById("btnClockIn");
+    const btnOut = document.getElementById("btnClockOut");
     const tinyOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
-
-    function isUniformDayToday() {
-      const day = new Date().getDay(); // 0=Sun, 1=Mon, ..., 4=Thu, ..., 6=Sat
-      return UNIFORM_DAYS.includes(day);
-    }
-
-    function detectUniformFromVideo() {
-      if (!video || video.readyState < 2) return false;
-
-      const c = document.createElement("canvas");
-      c.width = 160;
-      c.height = 120;
-      const ctx = c.getContext("2d");
-      ctx.drawImage(video, 0, 0, c.width, c.height);
-
-      // खांद्यापासून खालचा पूर्ण भाग (x: 15% ते 85%, y: 55% ते 98%) तपासणे
-      const startX = Math.floor(c.width * 0.15);
-      const startY = Math.floor(c.height * 0.55);
-      const w = Math.floor(c.width * 0.70);
-      const h = Math.floor(c.height * 0.43);
-
-      const img = ctx.getImageData(startX, startY, w, h).data;
-      let totalPixels = 0;
-      let darkShirtPixels = 0;
-      let orangeLogoPixels = 0;
-
-      for (let i = 0; i < img.length; i += 4) {
-        const r = img[i];
-        const g = img[i + 1];
-        const b = img[i + 2];
-        totalPixels++;
-
-        const brightness = (r + g + b) / 3;
-        if (brightness < 85) {
-          darkShirtPixels++;
-        }
-
-        // ऑरेंज लोगोचा रंग तपासणे
-        if (r > 140 && g > 40 && g < 155 && b < 85 && (r - b) > 75) {
-          orangeLogoPixels++;
-        }
-      }
-
-      if (totalPixels === 0) return false;
-      const darkRatio = darkShirtPixels / totalPixels;
-      const hasOrangeAccent = orangeLogoPixels >= 5;
-
-      return hasOrangeAccent || darkRatio >= 0.35;
-    }
-
-    function getUniformDetails() {
-      if (!isUniformDayToday()) {
-        return { flag: "N", label: "No" };
-      }
-      const worn = detectUniformFromVideo();
-      return worn
-        ? { flag: "U", label: "You wear uniform" }
-        : { flag: "N", label: "No" };
-    }
 
     function drawFaceGuide(color) {
       if (!guideCanvas) return;
@@ -260,6 +308,76 @@
       statusBox.style.color = color || "#2c3e50";
     }
 
+    function updateLocationLabel(text) {
+      if (locBox) locBox.innerText = text;
+    }
+
+    function updateMapPreview(lat, lng) {
+      if (!lat || !lng) return;
+      mapBox.style.display = "block";
+      mapFrame.src = "https://maps.google.com/maps?q=" + encodeURIComponent(lat + "," + lng) + "&z=16&output=embed";
+      mapExternalLink.style.display = "inline-block";
+      mapExternalLink.href = "https://www.google.com/maps?q=" + encodeURIComponent(lat + "," + lng);
+    }
+
+    function setTrackingBadge(isActive, empName) {
+      if (isActive) {
+        trackingBadge.className = "tracking-badge active";
+        trackingBadge.innerText = "Live Tracking: ON (" + empName + ")";
+      } else {
+        trackingBadge.className = "tracking-badge";
+        trackingBadge.innerText = "Live Tracking: OFF";
+      }
+    }
+
+    function startLiveTracking(empName) {
+      stopLiveTracking();
+      activeTrackingEmployee = empName;
+      setTrackingBadge(true, empName);
+
+      liveTrackTimer = setInterval(async () => {
+        if (!activeTrackingEmployee) return;
+        try {
+          const loc = await getCurrentLocation();
+          updateMapPreview(loc.lat, loc.lng);
+          await fetch(WEB_APP_URL, {
+            method: "POST",
+            body: JSON.stringify({
+              action: "liveTracking",
+              name: activeTrackingEmployee,
+              lat: loc.lat,
+              lng: loc.lng,
+              trackedAt: new Date().toISOString()
+            })
+          });
+        } catch (_) {}
+      }, LIVE_TRACK_INTERVAL_MS);
+    }
+
+    function stopLiveTracking() {
+      if (liveTrackTimer) {
+        clearInterval(liveTrackTimer);
+        liveTrackTimer = null;
+      }
+      activeTrackingEmployee = null;
+      setTrackingBadge(false, "");
+    }
+
+    function setButtonsDisabled(disabled) {
+      btnIn.disabled = disabled;
+      btnOut.disabled = disabled;
+    }
+
+    function onEmployeeChange() {
+      const name = empSelect.value.trim();
+      if (!name) {
+        showStatus("✅ Ready! Select your name, then click Clock In or Clock Out.", "green");
+        return;
+      }
+      refreshLocation();
+      showStatus("Selected: " + name + " — Click Clock In or Clock Out.", "#1a365d");
+    }
+
     async function sendHelpMail() {
       const selectedEmployee = empSelect.value.trim();
       if (!selectedEmployee) {
@@ -286,42 +404,39 @@
       }
     }
 
-    function warmUpLocation() {
-      if (!navigator.geolocation) return;
+    function refreshLocation() {
+      if (!navigator.geolocation) {
+        updateLocationLabel("📍 Location: GPS not supported on this device.");
+        return;
+      }
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           cachedLocation = {
             lat: pos.coords.latitude.toFixed(6),
             lng: pos.coords.longitude.toFixed(6)
           };
+          updateLocationLabel("📍 Location: " + cachedLocation.lat + ", " + cachedLocation.lng);
+          updateMapPreview(cachedLocation.lat, cachedLocation.lng);
         },
-        () => {},
-        { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+        (err) => {
+          if (err && err.code === 1) {
+            updateLocationLabel("📍 Location: Permission denied (Please allow Location)");
+          } else {
+            updateLocationLabel("📍 Location: Waiting for GPS...");
+          }
+        },
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
       );
     }
 
     window.addEventListener("load", async function () {
       drawFaceGuide("#4ade80");
       showStatus("Starting camera and face models...", "#d35400");
-      warmUpLocation();
+      refreshLocation();
       await Promise.all([startCamera(), loadFaceModels()]);
 
       if (!modelsLoaded) return;
-
-      const params = new URLSearchParams(window.location.search);
-      const urlEmp = (params.get("emp") || "").trim();
-      if (urlEmp) {
-        const matchOption = Array.from(empSelect.options).find(
-          (opt) => opt.value.toLowerCase() === urlEmp.toLowerCase()
-        );
-        if (matchOption) {
-          empSelect.value = matchOption.value;
-          runInstantAttendance(matchOption.value);
-          return;
-        }
-      }
-
-      showStatus("✅ Ready! Select your name.", "green");
+      showStatus("✅ Ready! Select your name, then click Clock In or Clock Out.", "green");
     });
 
     async function startCamera() {
@@ -354,10 +469,6 @@
 
     function getCurrentLocation() {
       return new Promise((resolve, reject) => {
-        if (cachedLocation) {
-          resolve(cachedLocation);
-          return;
-        }
         if (!navigator.geolocation) {
           reject(new Error("Location (GPS) is not available on this device."));
           return;
@@ -369,18 +480,25 @@
               lng: pos.coords.longitude.toFixed(6)
             };
             cachedLocation = loc;
+            updateLocationLabel("📍 Location: " + loc.lat + ", " + loc.lng);
+            updateMapPreview(loc.lat, loc.lng);
             resolve(loc);
           },
           (err) => {
+            if (cachedLocation) {
+              updateLocationLabel("📍 Location (cached): " + cachedLocation.lat + ", " + cachedLocation.lng);
+              resolve(cachedLocation);
+              return;
+            }
             if (err && err.code === 1) {
               reject(new Error("Location permission denied. Please allow Location access."));
             } else if (err && err.code === 2) {
               reject(new Error("GPS / Location signal unavailable. Please turn on Location."));
             } else {
-              reject(new Error("Location request timed out. Please select your name again."));
+              reject(new Error("Location request timed out. Please try again."));
             }
           },
-          { enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 }
+          { enableHighAccuracy: true, timeout: 6000, maximumAge: 15000 }
         );
       });
     }
@@ -402,7 +520,7 @@
       }
 
       if (!detection) {
-        showStatus("⚠️ Face not clearly visible! Look straight ahead and select your name again.", "red");
+        showStatus("⚠️ Face not clearly visible! Look straight ahead and try again.", "red");
         return null;
       }
 
@@ -411,11 +529,9 @@
       canvas.height = 150;
       canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
 
-      const imageBase64 = canvas.toDataURL("image/jpeg", 0.4);
-
       return {
         descriptor: Array.from(detection.descriptor),
-        image: imageBase64
+        image: canvas.toDataURL("image/jpeg", 0.4)
       };
     }
 
@@ -427,31 +543,26 @@
       return Math.sqrt(sum);
     }
 
-    async function detectNextTypeFromServer(name) {
-      try {
-        const res = await fetch(WEB_APP_URL + "?action=getStatus&name=" + encodeURIComponent(name));
-        const json = await res.json();
-        if (json && (json.nextType === "Clock Out" || json.hasOpenClockIn === true)) {
-          return "Clock Out";
-        }
-      } catch (_) {}
-      return "Clock In";
+    function afterSuccessfulAttendance(name, attendanceType, loc) {
+      updateMapPreview(loc.lat, loc.lng);
+      if (attendanceType === "Clock In") {
+        startLiveTracking(name);
+      } else if (attendanceType === "Clock Out") {
+        stopLiveTracking();
+      }
     }
 
-    function onEmployeeSelected() {
+    async function submitAttendance(attendanceType) {
       const name = empSelect ? empSelect.value.trim() : "";
       if (!name) {
-        showStatus("✅ Ready! Please select your name.", "green");
+        showStatus("⚠️ Please select your name first!", "red");
         return;
       }
       if (isProcessing) return;
-      runInstantAttendance(name);
-    }
 
-    async function runInstantAttendance(name) {
-      if (isProcessing) return;
       isProcessing = true;
-      showStatus("⚡ Verifying '" + name + "'...", "#2980b9");
+      setButtonsDisabled(true);
+      showStatus("⚡ Processing " + attendanceType + " for '" + name + "'...", "#2980b9");
 
       try {
         if (!WEB_APP_URL) {
@@ -459,24 +570,21 @@
           return;
         }
 
-        const [loc, liveData, resolvedType, faceRes] = await Promise.all([
+        const [loc, liveData, faceRes] = await Promise.all([
           getCurrentLocation(),
           getLiveFaceData(),
-          detectNextTypeFromServer(name),
           fetch(WEB_APP_URL + "?action=getFace&name=" + encodeURIComponent(name))
         ]);
 
         if (!liveData) return;
 
-        const uniformInfo = getUniformDetails();
-
         const payloadBase = {
           name: name,
-          type: resolvedType,
+          type: attendanceType,
           image: liveData.image,
           lat: loc.lat,
           lng: loc.lng,
-          uniformStatus: uniformInfo.flag
+          uniformStatus: "N"
         };
 
         const faceJson = await faceRes.json();
@@ -490,7 +598,8 @@
               ...payloadBase
             })
           });
-          showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
+          afterSuccessfulAttendance(name, attendanceType, loc);
+          showStatus("✅ " + name + " — Face saved & " + attendanceType + " successful! (" + loc.lat + ", " + loc.lng + ")", "green");
           return;
         }
 
@@ -509,11 +618,13 @@
             ...payloadBase
           })
         });
-        showStatus("✅ " + name + " — " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
+        afterSuccessfulAttendance(name, attendanceType, loc);
+        showStatus("✅ " + name + " — " + attendanceType + " successful! (" + loc.lat + ", " + loc.lng + ")", "green");
       } catch (error) {
         showStatus("❌ " + error.message, "red");
       } finally {
         isProcessing = false;
+        setButtonsDisabled(false);
       }
     }
   </script>
