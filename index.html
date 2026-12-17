@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Employee Attendance & Face Verification - Shree Om Construction</title>
   <style>
-    * {
-      box-sizing: border-box;
-    }
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       text-align: center;
@@ -16,31 +13,9 @@
       background: linear-gradient(135deg, #f0f4ff, #e6ecff);
       color: #2c3e50;
     }
-    .top-tabs {
-      max-width: 440px;
-      margin: 0 auto 12px;
-      display: flex;
-      gap: 8px;
-    }
-    .tab-btn {
-      flex: 1;
-      padding: 10px 12px;
-      font-size: 14px;
-      font-weight: 700;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      background: #ffffff;
-      color: #1e293b;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: #1a365d;
-      color: #ffffff;
-      border-color: #1a365d;
-    }
     .card {
       max-width: 440px;
-      margin: 0 auto 20px;
+      margin: 20px auto;
       background: #ffffff;
       padding: 24px;
       border-radius: 14px;
@@ -139,61 +114,10 @@
       min-height: 24px;
       word-break: break-word;
     }
-    .trail-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      gap: 8px;
-    }
-    .btn-refresh {
-      padding: 8px 12px;
-      font-size: 13px;
-      font-weight: 700;
-      border: none;
-      border-radius: 8px;
-      background: #2563eb;
-      color: #ffffff;
-      cursor: pointer;
-    }
-    .trail-list {
-      text-align: left;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .trail-item {
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 13px;
-    }
-    .trail-name {
-      font-weight: 700;
-      color: #1a365d;
-      font-size: 14px;
-    }
-    .trail-meta {
-      color: #475569;
-      margin-top: 3px;
-    }
-    .trail-link {
-      display: inline-block;
-      margin-top: 6px;
-      font-weight: 700;
-      color: #16a34a;
-      text-decoration: none;
-    }
   </style>
 </head>
 <body>
-  <div class="top-tabs">
-    <button type="button" id="tabAttendance" class="tab-btn active" onclick="switchTab('attendance')">Attendance</button>
-    <button type="button" id="tabTrail" class="tab-btn" onclick="switchTab('trail')">Live Map & Trail</button>
-  </div>
-
-  <div id="attendanceView" class="card">
+  <div class="card">
     <img src="https://lh3.googleusercontent.com/d/1ol3Nw0KMQFcyMzdU6TGfS9OpNooxtDBg" alt="Shree Om Construction Logo" class="logo" />
 
     <div class="header-title">Attendance System</div>
@@ -233,19 +157,9 @@
     <div id="status">Starting system...</div>
   </div>
 
-  <div id="trailView" class="card" style="display:none;">
-    <div class="trail-header">
-      <div class="header-title" style="margin:0;">Today's Live Locations</div>
-      <button type="button" class="btn-refresh" onclick="loadAllLiveLocations()">Refresh</button>
-    </div>
-    <div id="trailList" class="trail-list">
-      <div class="trail-meta">Click "Live Map & Trail" or Refresh to load today's locations.</div>
-    </div>
-  </div>
-
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwKpMcinnLf4XW2133wwdKcdflyfFi47Sz2h_qXAXK6AATsk1Vu6-a5B-DqYmxeJVQr/exec";
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycby2fIq8-YbHRNf6gDAF2j1JW_rL-zeRP1seiztahQtufZwjY-IQUILhPUS56GtSQpIe/exec";
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
     const ADMIN_EMAIL = "misexce.shreeomconstruction@gmail.com";
     const MATCH_LIMIT = 0.50;
@@ -264,54 +178,7 @@
     const statusBox = document.getElementById("status");
     const trackingBadge = document.getElementById("trackingBadge");
     const guideCanvas = document.getElementById("guideOverlay");
-    const trailList = document.getElementById("trailList");
     const tinyOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
-
-    function switchTab(tabName) {
-      const isTrail = tabName === "trail";
-      document.getElementById("attendanceView").style.display = isTrail ? "none" : "block";
-      document.getElementById("trailView").style.display = isTrail ? "block" : "none";
-      document.getElementById("tabAttendance").classList.toggle("active", !isTrail);
-      document.getElementById("tabTrail").classList.toggle("active", isTrail);
-
-      if (isTrail) {
-        loadAllLiveLocations();
-      }
-    }
-
-    async function loadAllLiveLocations() {
-      trailList.innerHTML = '<div class="trail-meta">⏳ Loading today\'s live locations...</div>';
-      try {
-        const res = await fetch(WEB_APP_URL + "?action=getLiveTrail");
-        const data = await res.json();
-        const points = Array.isArray(data.points) ? data.points : [];
-
-        if (points.length === 0) {
-          trailList.innerHTML = '<div class="trail-meta">No live location points recorded today yet.</div>';
-          return;
-        }
-
-        // Latest location per employee
-        const latestByEmp = new Map();
-        for (const p of points) {
-          latestByEmp.set(p.name, p);
-        }
-
-        const latestList = Array.from(latestByEmp.values());
-        trailList.innerHTML = latestList.map((p) => {
-          const url = p.mapUrl || ("https://www.google.com/maps?q=" + p.lat + "," + p.lng);
-          return (
-            '<div class="trail-item">' +
-              '<div class="trail-name">' + p.name + '</div>' +
-              '<div class="trail-meta">🕒 Time: ' + p.time + ' | 📍 ' + p.lat + ', ' + p.lng + '</div>' +
-              '<a class="trail-link" href="' + url + '" target="_blank">🗺️ Open Map</a>' +
-            '</div>'
-          );
-        }).join("");
-      } catch (err) {
-        trailList.innerHTML = '<div class="trail-meta" style="color:red;">❌ Could not load locations: ' + err.message + '</div>';
-      }
-    }
 
     function drawFaceGuide(color) {
       if (!guideCanvas) return;
