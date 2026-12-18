@@ -3,36 +3,75 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Live Logged-In Employees Map</title>
+  <title>Attendance & Live Map - Shree Om Construction</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     *{box-sizing:border-box}
-    body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1e293b}
-    .topbar{background:#1a365d;color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+    body{margin:0;font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif;background:#eef2f6;color:#1e293b}
+    .topbar{background:#1a365d;color:#fff;padding:12px 18px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
     .topbar h1{margin:0;font-size:18px;font-weight:700}
-    .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-    .badge{background:#16a34a;color:#fff;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700}
+    .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .badge{background:#16a34a;color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700}
     .updated{font-size:12px;color:#cbd5e1}
-    .btn{border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;background:#f59e0b;color:#0f172a}
-    .container{display:grid;grid-template-columns:1fr 320px;gap:14px;padding:14px;height:calc(100vh - 64px)}
-    #map{width:100%;height:100%;min-height:420px;border-radius:12px;border:1px solid #cbd5e1;z-index:1}
-    .sidebar{background:#fff;border-radius:12px;border:1px solid #cbd5e1;padding:14px;overflow-y:auto}
-    .sidebar h2{margin:0 0 10px;font-size:15px;color:#1a365d}
+    .btn{border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;background:#f59e0b;color:#0f172a}
+    .btn:hover{background:#d97706;color:#fff}
+    .btn-in{background:#16a34a;color:#fff}
+    .btn-out{background:#dc2626;color:#fff}
+    .sel{padding:7px 9px;border-radius:8px;border:1px solid #cbd5e1;font-size:12px;background:#fff;color:#0f172a;max-width:180px}
+
+    .wrap{max-width:1440px;margin:0 auto;padding:12px 14px 20px}
+    .card{background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 4px 14px rgba(15,23,42,.05);overflow:hidden;margin-bottom:14px}
+    .card-head{padding:11px 14px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+    .card-head h2{margin:0;font-size:15px;color:#1a365d}
+
+    .att-bar{padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+    .att-left{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .att-status{font-size:12px;font-weight:700;color:#334155}
+
+    .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+    .kpi{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:12px 14px}
+    .kpi-label{font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase}
+    .kpi-val{font-size:24px;font-weight:800;color:#0f172a;margin-top:4px}
+    .kpi-sub{font-size:11px;color:#475569;margin-top:2px}
+
+    .grid{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;margin-bottom:14px}
+    #map{width:100%;height:500px;z-index:1}
+    .sidebar{padding:12px;max-height:500px;overflow-y:auto}
+
     .emp-card{border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px 12px;margin-bottom:10px;cursor:pointer}
-    .emp-name{font-weight:700;color:#0f172a;font-size:14px}
+    .emp-card:hover,.emp-card.active{border-color:#2563eb;background:#eff6ff}
+    .emp-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .emp-name{font-weight:700;font-size:14px;color:#0f172a}
+    .tag{font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+    .tag.live{background:#dcfce7;color:#166534}
+    .tag.stale{background:#fef3c7;color:#92400e}
+    .tag.clockin{background:#e2e8f0;color:#334155}
     .emp-meta{font-size:12px;color:#475569;margin-top:4px}
     .emp-meta.stale{color:#b45309;font-weight:700}
-    .emp-link{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:#16a34a;text-decoration:none}
-    .sel{padding:7px;border-radius:8px;border:none;font-size:13px;max-width:150px;color:#0f172a;background:#fff}
-    .trail-box{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #e2e8f0}
-    .trail-head{font-size:13px;font-weight:700;color:#1a365d;margin-bottom:8px}
-    .stop{font-size:12px;color:#334155;padding:6px 8px;border-left:4px solid #2563eb;background:#f8fafc;margin-bottom:6px}
-    @media (max-width:820px){.container{grid-template-columns:1fr;height:auto}#map{height:380px}}
+    .emp-actions{display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap}
+    .emp-link{font-size:12px;font-weight:700;color:#16a34a;text-decoration:none}
+    .mini-btn{border:1px solid #cbd5e1;background:#fff;color:#0f172a;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer}
+
+    .trail-box{margin-bottom:12px;padding-bottom:10px;border-bottom:2px solid #e2e8f0}
+    .trail-head{font-size:13px;font-weight:700;color:#1a365d;margin-bottom:6px}
+    .stop{font-size:12px;color:#334155;padding:6px 8px;border-left:4px solid #2563eb;background:#f8fafc;margin-bottom:6px;border-radius:0 6px 6px 0}
+    .stop.latest{border-left-color:#dc2626;background:#fef2f2}
+
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:12px}
+    th,td{padding:9px 12px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap}
+    th{background:#f8fafc;color:#334155;font-weight:700}
+
+    @media (max-width:960px){
+      .kpis{grid-template-columns:repeat(2,1fr)}
+      .grid{grid-template-columns:1fr}
+      #map,.sidebar{height:380px;max-height:380px}
+    }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <h1>Live Employees Map</h1>
+    <h1>Attendance & Live Map</h1>
     <div class="controls">
       <span id="activeCount" class="badge">Active: 0</span>
       <span id="updated" class="updated"></span>
@@ -45,12 +84,75 @@
     </div>
   </div>
 
-  <div class="container">
-    <div id="map"></div>
-    <div class="sidebar">
-      <div id="trailBox"></div>
-      <h2>Currently Logged-In Employees</h2>
-      <div id="empList">Loading live locations...</div>
+  <div class="wrap">
+    <div class="card">
+      <div class="card-head">
+        <h2>Employee Attendance (Clock In / Clock Out)</h2>
+        <span id="gpsInfo" class="updated" style="color:#475569">GPS: waiting...</span>
+      </div>
+      <div class="att-bar">
+        <div class="att-left">
+          <select id="attEmp" class="sel"></select>
+          <select id="uniformSel" class="sel">
+            <option value="N">Uniform: N</option>
+            <option value="U">Uniform: U</option>
+          </select>
+          <button type="button" class="btn btn-in" id="btnClockIn">Clock In</button>
+          <button type="button" class="btn btn-out" id="btnClockOut">Clock Out</button>
+        </div>
+        <div id="attMsg" class="att-status">Employee nivda ani Clock In / Clock Out kara.</div>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">Roster Employees</div><div id="kpiRoster" class="kpi-val">18</div><div class="kpi-sub">Configured team list</div></div>
+      <div class="kpi"><div class="kpi-label">Logged In (Open)</div><div id="kpiLoggedIn" class="kpi-val">0</div><div class="kpi-sub">Clock Out pending</div></div>
+      <div class="kpi"><div class="kpi-label">Live Ping (≤ 5 min)</div><div id="kpiLive" class="kpi-val">0</div><div class="kpi-sub">Active GPS sync</div></div>
+      <div class="kpi"><div class="kpi-label">Stale / Clock-In Only</div><div id="kpiStale" class="kpi-val">0</div><div class="kpi-sub">Needs check or Clock Out</div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card" style="margin-bottom:0">
+        <div class="card-head">
+          <h2>Live Route & Location Map</h2>
+          <span id="routeSummary" class="updated" style="color:#475569">Select employee for route</span>
+        </div>
+        <div id="map"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:0">
+        <div class="card-head">
+          <h2>Currently Logged-In Employees</h2>
+          <span class="updated" style="color:#475569">Auto 15s</span>
+        </div>
+        <div class="sidebar">
+          <div id="trailBox"></div>
+          <div id="empList">Loading live locations...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-head">
+        <h2>Live Attendance & Ping Sync</h2>
+        <span class="updated" style="color:#475569">Logged-In status vs last GPS ping</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Attendance</th>
+              <th>Ping Status</th>
+              <th>Date</th>
+              <th>Last Seen Time</th>
+              <th>Coordinates</th>
+              <th>Map</th>
+            </tr>
+          </thead>
+          <tbody id="syncTableBody"><tr><td colspan="7">Loading...</td></tr></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -69,13 +171,16 @@
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
 
     var markers = new Map();
+    var latestEmpMap = new Map();
     var trailEmp = document.getElementById("trailEmp");
     var trailDate = document.getElementById("trailDate");
+    var attEmp = document.getElementById("attEmp");
     var trailBox = document.getElementById("trailBox");
     var trailLayer = L.layerGroup().addTo(map);
     var firstFit = true;
     var loading = false;
     var trailName = "";
+    var currentCoords = null;
 
     function esc(s) {
       var d = document.createElement("div");
@@ -83,9 +188,32 @@
       return d.innerHTML;
     }
 
+    function cleanTimeStr(val) {
+      var s = String(val == null ? "" : val).trim();
+      if (!s) return "-";
+      if (/1899|GMT/i.test(s)) {
+        var m = s.match(/(\d{1,2}:\d{2}:\d{2})/);
+        return m ? m[1] : "-";
+      }
+      return s;
+    }
+
+    function cleanDateStr(val) {
+      var s = String(val == null ? "" : val).trim();
+      if (!s || /1899|GMT/i.test(s)) return "";
+      var m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s);
+      if (m) return m[1].padStart(2, "0") + "/" + m[2].padStart(2, "0") + "/" + m[3];
+      return s;
+    }
+
+    function toInputDate(ddmmyyyy) {
+      var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(ddmmyyyy || "");
+      return m ? (m[3] + "-" + m[2] + "-" + m[1]) : "";
+    }
+
     function minutesAgo(dateStr, timeStr) {
-      var d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(dateStr || "").trim());
-      var t = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(timeStr || "").trim());
+      var d = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(cleanDateStr(dateStr));
+      var t = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(cleanTimeStr(timeStr));
       if (!d || !t) return null;
       var dt = new Date(+d[3], +d[2] - 1, +d[1], +t[1], +t[2], +(t[3] || 0));
       if (isNaN(dt.getTime())) return null;
@@ -104,79 +232,146 @@
       return "https://www.google.com/maps?q=" + lat + "," + lng;
     }
 
+    function distM(a, b) {
+      var R = 6371000, r = Math.PI / 180;
+      var dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
+      var x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
+      return 2 * R * Math.asin(Math.sqrt(x));
+    }
+
+    function getCurrentGPS() {
+      return new Promise(function (resolve) {
+        if (!navigator.geolocation) return resolve(currentCoords);
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            currentCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            document.getElementById("gpsInfo").textContent = "GPS: " + currentCoords.lat.toFixed(5) + ", " + currentCoords.lng.toFixed(5);
+            resolve(currentCoords);
+          },
+          function () {
+            document.getElementById("gpsInfo").textContent = "GPS: unavailable";
+            resolve(currentCoords);
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      });
+    }
+
+    function submitAttendance(clockType) {
+      var name = (attEmp.value || "").trim();
+      var msgEl = document.getElementById("attMsg");
+      if (!name) { msgEl.textContent = "Aadhi employee select kara."; return; }
+      msgEl.textContent = clockType + " submit hot ahe...";
+
+      getCurrentGPS().then(function (coords) {
+        var payload = {
+          action: "markAttendance",
+          name: name,
+          type: clockType,
+          uniformStatus: document.getElementById("uniformSel").value,
+          lat: coords ? coords.lat : "",
+          lng: coords ? coords.lng : ""
+        };
+        return fetch(WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+      })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        msgEl.textContent = data.message || (clockType + " complete.");
+        loadLiveMap();
+      })
+      .catch(function (err) {
+        msgEl.textContent = "Error: " + err.message;
+      });
+    }
+
+    function syncDropdowns(extraNames) {
+      var curTrail = trailEmp.value;
+      var curAtt = attEmp.value;
+      var merged = Array.from(new Set(NAMES.concat(extraNames || []))).filter(Boolean).sort(function (a, b) { return a.localeCompare(b); });
+      var opts = '<option value="">-- Employee --</option>' +
+        merged.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + "</option>"; }).join("");
+      trailEmp.innerHTML = opts;
+      attEmp.innerHTML = opts;
+      if (curTrail) trailEmp.value = curTrail;
+      if (curAtt) attEmp.value = curAtt;
+      else if (merged.indexOf("Sayali Wayal") !== -1) attEmp.value = "Sayali Wayal";
+      document.getElementById("kpiRoster").textContent = String(merged.length);
+    }
+
     function loadLiveMap() {
       if (loading) return;
       loading = true;
       var empListEl = document.getElementById("empList");
+      var tbodyEl = document.getElementById("syncTableBody");
       var countEl = document.getElementById("activeCount");
 
       fetch(WEB_APP_URL + "?action=getActiveLiveMap&t=" + Date.now(), { cache: "no-store" })
         .then(function (res) { return res.json(); })
         .then(function (data) {
           var list = Array.isArray(data.employees) ? data.employees : [];
-          countEl.textContent = "Active: " + list.length;
-          document.getElementById("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN", { hour12: false });
-
-          var seen = new Set();
-          var bounds = [];
-          var html = "";
+          latestEmpMap.clear();
+          var seen = new Set(), bounds = [], cardsHtml = "", rowsHtml = "", liveCount = 0, staleCount = 0;
 
           list.forEach(function (emp) {
             var name = String(emp.name || "").trim();
-            var lat = Number(emp.lat);
-            var lng = Number(emp.lng);
+            var lat = Number(emp.lat), lng = Number(emp.lng);
             if (!name || isNaN(lat) || isNaN(lng)) return;
 
+            var dClean = cleanDateStr(emp.date), tClean = cleanTimeStr(emp.time);
+            var url = gmapsUrl(lat, lng, emp.mapUrl);
+            var mins = minutesAgo(dClean, tClean);
+            var isLive = mins !== null && mins <= 5;
+            var pingLabel = mins === null ? "Clock-In Only" : (isLive ? "Live" : "Stale");
+            var tagCls = mins === null ? "clockin" : (isLive ? "live" : "stale");
+            var seenText = (dClean ? dClean + " " : "") + tClean + agoText(mins);
+
+            if (isLive) liveCount++; else staleCount++;
             seen.add(name);
             bounds.push([lat, lng]);
+            latestEmpMap.set(name, { name: name, date: dClean, time: tClean, lat: lat, lng: lng, mapUrl: url });
 
-            var url = gmapsUrl(lat, lng, emp.mapUrl);
-            var mins = minutesAgo(emp.date, emp.time);
-            var stale = mins !== null && mins > 5;
-            var pingLabel = mins === null ? "Clock-In Only" : (stale ? "Stale" : "Live");
-
-            var popup =
-              "<b>" + esc(name) + "</b><br>" +
-              "Status: Logged In (" + esc(pingLabel) + ")<br>" +
-              "Last Seen: " + esc(emp.time || "-") + esc(agoText(mins)) + "<br>" +
-              '<a href="' + esc(url) + '" target="_blank">Open in Google Maps</a>';
-
+            var popup = "<b>" + esc(name) + "</b><br>Status: Logged In (" + esc(pingLabel) + ")<br>Last Seen: " + esc(seenText) + '<br><a href="' + esc(url) + '" target="_blank">Open in Google Maps</a>';
             var mk = markers.get(name);
-            if (mk) {
-              mk.setLatLng([lat, lng]);
-              mk.bindPopup(popup);
-            } else {
-              mk = L.marker([lat, lng]).bindPopup(popup).addTo(map);
-              markers.set(name, mk);
-            }
+            if (mk) { mk.setLatLng([lat, lng]); mk.bindPopup(popup); }
+            else { mk = L.marker([lat, lng]).bindPopup(popup).addTo(map); markers.set(name, mk); }
 
-            html +=
-              '<div class="emp-card" data-name="' + esc(name) + '">' +
-                '<div class="emp-name">' + esc(name) + " [" + esc(pingLabel) + "]</div>" +
-                '<div class="emp-meta' + (stale ? " stale" : "") + '">Last Seen: ' + esc(emp.time || "-") + esc(agoText(mins)) + "</div>" +
-                '<div class="emp-meta">' + lat.toFixed(6) + ", " + lng.toFixed(6) + "</div>" +
-                '<a class="emp-link" href="' + esc(url) + '" target="_blank">Google Maps</a>' +
-              "</div>";
+            cardsHtml +=
+              '<div class="emp-card' + (trailName === name ? " active" : "") + '" data-name="' + esc(name) + '">' +
+                '<div class="emp-top"><div class="emp-name">' + esc(name) + '</div><span class="tag ' + tagCls + '">' + esc(pingLabel) + '</span></div>' +
+                '<div class="emp-meta' + (!isLive ? " stale" : "") + '">Last Seen: ' + esc(seenText) + '</div>' +
+                '<div class="emp-meta">' + lat.toFixed(6) + ", " + lng.toFixed(6) + '</div>' +
+                '<div class="emp-actions"><button type="button" class="mini-btn" data-track="' + esc(name) + '">Track Live</button><a class="emp-link" href="' + esc(url) + '" target="_blank" onclick="event.stopPropagation()">Google Maps</a></div>' +
+              '</div>';
+
+            rowsHtml +=
+              "<tr><td><b>" + esc(name) + "</b></td><td>Logged In</td><td><span class=\"tag " + tagCls + "\">" + esc(pingLabel) + "</span></td>" +
+              "<td>" + esc(dClean || "-") + "</td><td>" + esc(tClean + agoText(mins)) + "</td><td>" + lat.toFixed(6) + ", " + lng.toFixed(6) + '</td><td><a class="emp-link" href="' + esc(url) + '" target="_blank">Open</a></td></tr>';
           });
 
-          markers.forEach(function (mk, name) {
-            if (!seen.has(name)) { map.removeLayer(mk); markers.delete(name); }
-          });
+          markers.forEach(function (mk, name) { if (!seen.has(name)) { map.removeLayer(mk); markers.delete(name); } });
 
-          if (bounds.length === 0) {
+          countEl.textContent = "Active: " + seen.size;
+          document.getElementById("kpiLoggedIn").textContent = String(seen.size);
+          document.getElementById("kpiLive").textContent = String(liveCount);
+          document.getElementById("kpiStale").textContent = String(staleCount);
+          document.getElementById("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN", { hour12: false });
+          syncDropdowns(Array.from(seen));
+
+          if (!bounds.length) {
             empListEl.innerHTML = '<div class="emp-meta">Sadhya konihi logged-in nahi.</div>';
+            tbodyEl.innerHTML = '<tr><td colspan="7">No active employees.</td></tr>';
             return;
           }
 
-          empListEl.innerHTML = html;
-          if (firstFit) {
-            map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
-            firstFit = false;
-          }
+          empListEl.innerHTML = cardsHtml;
+          tbodyEl.innerHTML = rowsHtml;
+          if (firstFit) { map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 }); firstFit = false; }
         })
-        .catch(function (err) {
-          empListEl.innerHTML = '<div class="emp-meta" style="color:red;">Error: ' + esc(err.message) + "</div>";
-        })
+        .catch(function (err) { empListEl.innerHTML = '<div class="emp-meta" style="color:red;">Error: ' + esc(err.message) + "</div>"; })
         .finally(function () { loading = false; });
     }
 
@@ -186,25 +381,16 @@
       if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
     }
 
-    trailEmp.innerHTML = '<option value="">-- Employee --</option>' +
-      NAMES.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + "</option>"; }).join("");
-
-    (function () {
-      var n = new Date();
-      trailDate.value = n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
-    })();
-
     function clearTrail() {
-      trailName = "";
-      trailLayer.clearLayers();
-      trailBox.innerHTML = "";
+      trailName = ""; trailLayer.clearLayers(); trailBox.innerHTML = "";
+      document.getElementById("routeSummary").textContent = "Select employee for route";
+      loadLiveMap();
     }
 
     function showTrail(name, quiet) {
       name = name || trailEmp.value;
       if (!name) { trailBox.innerHTML = '<div class="emp-meta">Aadhi employee select kara.</div>'; return; }
-      trailName = name;
-      trailEmp.value = name;
+      trailName = name; trailEmp.value = name;
       if (!quiet) trailBox.innerHTML = '<div class="emp-meta">Route load hot ahe...</div>';
 
       fetch(WEB_APP_URL + "?action=getLiveTrail&name=" + encodeURIComponent(name) + "&t=" + Date.now(), { cache: "no-store" })
@@ -212,35 +398,71 @@
         .then(function (data) {
           var p = (trailDate.value || "").split("-");
           var day = p.length === 3 ? (p[2] + "/" + p[1] + "/" + p[0]) : "";
-          var pts = (data.points || [])
-            .filter(function (x) { return !day || x.date === day; })
-            .map(function (x) { return { time: x.time, lat: Number(x.lat), lng: Number(x.lng) }; })
+          var allPts = (data.points || []).map(function (x) { return { date: cleanDateStr(x.date), time: cleanTimeStr(x.time), lat: Number(x.lat), lng: Number(x.lng) }; })
             .filter(function (x) { return !isNaN(x.lat) && !isNaN(x.lng); });
 
-          trailLayer.clearLayers();
-          if (!pts.length) {
-            trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">' + esc(name) + " - " + esc(day) + '</div><div class="emp-meta">Data nahi.</div></div>';
-            return;
+          var pts = day ? allPts.filter(function (x) { return x.date === day; }) : allPts;
+          var note = "";
+          if (!pts.length && allPts.length) {
+            day = allPts[allPts.length - 1].date;
+            if (day) trailDate.value = toInputDate(day);
+            pts = allPts.filter(function (x) { return x.date === day; });
+            note = " (latest)";
           }
 
-          L.polyline(pts.map(function (x) { return [x.lat, x.lng]; }), { color: "#2563eb", weight: 4 }).addTo(trailLayer);
-          trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">' + esc(name) + " - " + esc(day) + " (" + pts.length + " points)</div></div>";
+          trailLayer.clearLayers();
+          if (!pts.length) { trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">' + esc(name) + " - " + esc(day) + '</div><div class="emp-meta">Data nahi.</div></div>'; return; }
+
+          var stops = [];
+          pts.forEach(function (pt) {
+            var last = stops[stops.length - 1];
+            if (last && distM(last, pt) < 40) last.to = pt.time;
+            else stops.push({ lat: pt.lat, lng: pt.lng, from: pt.time, to: pt.time });
+          });
+
+          if (pts.length > 1) L.polyline(pts.map(function (x) { return [x.lat, x.lng]; }), { color: "#2563eb", weight: 4, opacity: 0.85 }).addTo(trailLayer);
+          stops.forEach(function (s, i) {
+            var color = i === stops.length - 1 ? "#dc2626" : (i === 0 ? "#16a34a" : "#2563eb");
+            L.circleMarker([s.lat, s.lng], { radius: (i === 0 || i === stops.length - 1) ? 9 : 6, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 })
+              .bindTooltip((i + 1) + ". " + s.from + (s.to !== s.from ? " - " + s.to : "")).addTo(trailLayer);
+          });
+
+          document.getElementById("routeSummary").textContent = name + " (" + pts.length + " pts)";
+          trailBox.innerHTML =
+            '<div class="trail-box"><div class="trail-head">' + esc(name) + " - " + esc(day || "-") + esc(note) + " (" + pts.length + " points)</div>" +
+            stops.map(function (s, i) {
+              return '<div class="stop' + (i === stops.length - 1 ? " latest" : "") + '"><b>' + (i + 1) + ". " + esc(s.from) + (s.to !== s.from ? " -> " + esc(s.to) : "") + "</b><br>" +
+                s.lat.toFixed(6) + ", " + s.lng.toFixed(6) + ' <a class="emp-link" target="_blank" href="https://www.google.com/maps?q=' + s.lat + "," + s.lng + '">Maps</a></div>';
+            }).join("") + "</div>";
+
           if (!quiet) map.fitBounds(pts.map(function (x) { return [x.lat, x.lng]; }), { padding: [40, 40], maxZoom: 17 });
-        })
-        .catch(function (err) {
-          trailBox.innerHTML = '<div class="emp-meta" style="color:red;">Route error: ' + esc(err.message) + "</div>";
         });
     }
 
+    syncDropdowns([]);
+    (function () {
+      var n = new Date();
+      trailDate.value = n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
+    })();
+
+    document.getElementById("btnClockIn").addEventListener("click", function () { submitAttendance("Clock In"); });
+    document.getElementById("btnClockOut").addEventListener("click", function () { submitAttendance("Clock Out"); });
     document.getElementById("btnShowRoute").addEventListener("click", function () { showTrail(); });
     document.getElementById("btnClear").addEventListener("click", clearTrail);
     document.getElementById("btnShowAll").addEventListener("click", fitAll);
     document.getElementById("btnRefresh").addEventListener("click", loadLiveMap);
     document.getElementById("empList").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-track]");
       var card = e.target.closest(".emp-card");
-      if (card) showTrail(card.dataset.name);
+      var name = btn ? btn.getAttribute("data-track") : (card ? card.getAttribute("data-name") : "");
+      if (!name) return;
+      var live = latestEmpMap.get(name);
+      if (btn && live) { map.setView([live.lat, live.lng], 17); var mk = markers.get(name); if (mk) mk.openPopup(); }
+      showTrail(name);
     });
 
+    getCurrentGPS();
+    setInterval(function () { if (trailName) showTrail(trailName, true); }, AUTO_REFRESH_MS);
     loadLiveMap();
     setInterval(loadLiveMap, AUTO_REFRESH_MS);
   </script>
