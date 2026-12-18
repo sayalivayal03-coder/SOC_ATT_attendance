@@ -24,7 +24,7 @@
     .kpi-sub{font-size:11px;color:#475569;margin-top:2px}
 
     .container{display:grid;grid-template-columns:1fr 350px;gap:14px;padding:12px 14px 14px;height:calc(100vh - 148px)}
-    #map{width:100%;height:100%;min-height:420px;border-radius:12px;border:1px solid #cbd5e1;box-shadow:0 4px 14px rgba(0,0,0,.06);z-index:1}
+    #map{width:100%;height:100%;min-height:420px;border-radius:12px;border:1px solid #cbd5e1;box-shadow:0 4px 14px rgba(0,0,0,.06);z-index:1;background:#dbeafe}
     .sidebar{background:#fff;border-radius:12px;border:1px solid #cbd5e1;padding:14px;overflow-y:auto;box-shadow:0 4px 14px rgba(0,0,0,.06)}
     .sidebar h2{margin:0 0 10px;font-size:15px;color:#1a365d}
     .emp-card{border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px 12px;margin-bottom:10px;cursor:pointer}
@@ -44,6 +44,9 @@
     .stop{font-size:12px;color:#334155;padding:6px 8px;border-left:4px solid #2563eb;background:#f8fafc;margin-bottom:6px;border-radius:0 6px 6px 0}
     .stop.latest{border-left-color:#dc2626;background:#fef2f2}
     .stop b{color:#0f172a}
+
+    .person-marker{display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-88%);cursor:pointer}
+    .person-tag{margin-top:2px;background:#0f172a;color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.3)}
 
     @media (max-width:900px){
       .kpis{grid-template-columns:repeat(2,1fr)}
@@ -109,22 +112,71 @@
       "Sayyed Faiyaz","Shahebaz Khan","Shahidafridi Pinitod","Snehal Vanage","Tanay Jadhav",
       "Toufik  Sayyad","Vikas Dolse","Vikas Hiranwale"
     ];
+    const COLORS = ["#2563eb","#16a34a","#dc2626","#9333ea","#ea580c","#0891b2","#ca8a04","#db2777"];
 
     const map = L.map("map").setView([18.5204, 73.8567], 11);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "© OpenStreetMap contributors"
     }).addTo(map);
+    setTimeout(() => map.invalidateSize(), 250);
+    window.addEventListener("resize", () => map.invalidateSize());
 
     const markers = new Map();
     const latestEmpMap = new Map();
     let firstFit = true;
     let loading = false;
+    let trailName = "";
 
     function esc(s) {
       return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
         "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
       }[c]));
+    }
+
+    function colorFor(name) {
+      let h = 0;
+      for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+      return COLORS[h % COLORS.length];
+    }
+
+    function personIcon(name, isSelected) {
+      const col = colorFor(name);
+      const shortName = name.split(" ")[0];
+      const scale = isSelected ? "scale(1.14)" : "scale(1)";
+      return L.divIcon({
+        className: "",
+        html:
+          '<div class="person-marker" style="transform:translate(-50%,-88%) ' + scale + '">' +
+            '<svg viewBox="0 0 64 78" width="42" height="52" xmlns="http://www.w3.org/2000/svg">' +
+              '<circle cx="32" cy="20" r="11" fill="#fde68a" stroke="#0f172a" stroke-width="2.5"/>' +
+              '<path d="M14 70 C14 46, 22 36, 32 36 C42 36, 50 46, 50 70 Z" fill="' + col + '" stroke="#0f172a" stroke-width="2.5"/>' +
+            '</svg>' +
+            '<div class="person-tag">' + esc(shortName) + '</div>' +
+          '</div>',
+        iconSize: [0, 0]
+      });
+    }
+
+    function computeOffsets(list) {
+      const groups = new Map();
+      list.forEach((emp, i) => {
+        const lat = Number(emp.lat), lng = Number(emp.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+        const key = lat.toFixed(5) + "," + lng.toFixed(5);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(i);
+      });
+      const out = new Map();
+      groups.forEach((idxs) => {
+        if (idxs.length === 1) { out.set(idxs[0], [0, 0]); return; }
+        const r = 0.00022;
+        idxs.forEach((idx, i) => {
+          const a = (2 * Math.PI * i) / idxs.length;
+          out.set(idx, [Math.cos(a) * r, Math.sin(a) * r]);
+        });
+      });
+      return out;
     }
 
     function normDate(raw) {
@@ -173,24 +225,18 @@
       const hasValidTime = cleanTime && !/1899|invalid/i.test(cleanTime);
       if (mins === null) {
         return {
-          label: "Clock-In Only",
-          cssClass: "clockin",
-          stale: true,
+          label: "Clock-In Only", cssClass: "clockin", stale: true,
           text: normD ? `${normD}${hasValidTime ? " " + cleanTime : ""}` : (hasValidTime ? cleanTime : "-")
         };
       }
       if (mins <= 5) {
         return {
-          label: "Live",
-          cssClass: "live",
-          stale: false,
+          label: "Live", cssClass: "live", stale: false,
           text: `${normD ? normD + " " : ""}${hasValidTime ? cleanTime : "-"}${agoText(mins)}`
         };
       }
       return {
-        label: "Stale",
-        cssClass: "stale",
-        stale: true,
+        label: "Stale", cssClass: "stale", stale: true,
         text: `${normD ? normD + " " : ""}${hasValidTime ? cleanTime : "-"}${agoText(mins)}`
       };
     }
@@ -219,16 +265,17 @@
       try {
         const res = await fetch(WEB_APP_URL + "?action=getActiveLiveMap&t=" + Date.now(), { cache: "no-store" });
         const data = await res.json();
-        const list = Array.isArray(data.employees) ? data.employees : [];
+        const list = Array.isArray(data.employees) ? data.employees : (Array.isArray(data.data) ? data.data : []);
 
         latestEmpMap.clear();
+        const offsets = computeOffsets(list);
         const seen = new Set();
         const bounds = [];
         let html = "";
         let liveCount = 0;
         let staleCount = 0;
 
-        list.forEach((emp) => {
+        list.forEach((emp, idx) => {
           const name = String(emp.name || "").trim();
           const lat = Number(emp.lat), lng = Number(emp.lng);
           if (!name || isNaN(lat) || isNaN(lng)) return;
@@ -237,13 +284,17 @@
           const url = gmapsUrl(lat, lng, emp.mapUrl);
           latestEmpMap.set(name, { ...emp, name, lat, lng, date: normD, mapUrl: url });
 
+          const dOff = offsets.get(idx) || [0, 0];
+          const pLat = lat + dOff[0], pLng = lng + dOff[1];
+
           seen.add(name);
-          bounds.push([lat, lng]);
+          bounds.push([pLat, pLng]);
 
           const mins = minutesAgo(normD, emp.time);
           const ping = pingStatus(mins, normD, emp.time);
           if (ping.stale) staleCount++; else liveCount++;
 
+          const isSelected = trailName === name;
           const popup =
             "<b>" + esc(name) + "</b><br>" +
             "Status: Logged In (" + esc(ping.label) + ")<br>" +
@@ -253,16 +304,16 @@
 
           let mk = markers.get(name);
           if (mk) {
-            mk.setLatLng([lat, lng]);
+            mk.setLatLng([pLat, pLng]);
+            mk.setIcon(personIcon(name, isSelected));
             mk.setPopupContent(popup);
           } else {
-            mk = L.marker([lat, lng]).bindPopup(popup).addTo(map);
+            mk = L.marker([pLat, pLng], { icon: personIcon(name, isSelected) }).bindPopup(popup).addTo(map);
             markers.set(name, mk);
           }
 
-          const isSelected = trailName === name ? " active" : "";
           html +=
-            '<div class="emp-card' + isSelected + '" data-name="' + esc(name) + '">' +
+            '<div class="emp-card' + (isSelected ? " active" : "") + '" data-name="' + esc(name) + '">' +
               '<div class="emp-top">' +
                 '<div class="emp-name">📍 ' + esc(name) + '</div>' +
                 '<span class="tag ' + ping.cssClass + '">' + esc(ping.label) + '</span>' +
@@ -313,7 +364,6 @@
     const trailDate = document.getElementById("trailDate");
     const trailBox = document.getElementById("trailBox");
     const trailLayer = L.layerGroup().addTo(map);
-    let trailName = "";
 
     syncDropdownOptions([]);
     (function () {
@@ -440,7 +490,10 @@
     });
 
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") loadLiveMap();
+      if (document.visibilityState === "visible") {
+        map.invalidateSize();
+        loadLiveMap();
+      }
     });
 
     loadLiveMap();
