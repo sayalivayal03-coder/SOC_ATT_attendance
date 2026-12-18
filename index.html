@@ -167,6 +167,14 @@
     const guideCanvas = document.getElementById("guideOverlay");
     const tinyOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
 
+    function syncTrackingState(name, resolvedType) {
+      try {
+        const isClockOut = resolvedType === "Clock Out";
+        localStorage.setItem("soc_tracking_active", isClockOut ? "0" : "1");
+        localStorage.setItem("soc_tracking_user", name);
+      } catch (_) {}
+    }
+
     function isUniformDayToday() {
       const day = new Date().getDay(); // 0=Sun, 1=Mon, ..., 4=Thu, ..., 6=Sat
       return UNIFORM_DAYS.includes(day);
@@ -490,6 +498,7 @@
               ...payloadBase
             })
           });
+          syncTrackingState(name, resolvedType);
           showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
           return;
         }
@@ -509,6 +518,7 @@
             ...payloadBase
           })
         });
+        syncTrackingState(name, resolvedType);
         showStatus("✅ " + name + " — " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
       } catch (error) {
         showStatus("❌ " + error.message, "red");
