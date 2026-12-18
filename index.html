@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     *{box-sizing:border-box}
-    body{margin:0;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#f1f5f9;color:#1e293b}
+    body{margin:0;font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif;background:#f1f5f9;color:#1e293b}
     .topbar{background:#1a365d;color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
     .topbar h1{margin:0;font-size:18px;font-weight:700}
     .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -25,7 +25,7 @@
     .emp-meta{font-size:12px;color:#475569;margin-top:4px}
     .emp-meta.stale{color:#b45309;font-weight:700}
     .emp-link{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:#16a34a;text-decoration:none}
-    .sel{padding:7px;border-radius:8px;border:none;font-size:13px;max-width:150px}
+    .sel{padding:7px;border-radius:8px;border:none;font-size:13px;max-width:150px;color:#0f172a;background:#fff}
     .trail-box{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #e2e8f0}
     .trail-head{font-size:13px;font-weight:700;color:#1a365d;margin-bottom:8px}
     .stop{font-size:12px;color:#334155;padding:6px 8px;border-left:4px solid #2563eb;background:#f8fafc;margin-bottom:6px;border-radius:0 6px 6px 0}
@@ -35,16 +35,16 @@
 </head>
 <body>
   <div class="topbar">
-    <h1>🗺️ Live Employees Map</h1>
+    <h1>Live Employees Map</h1>
     <div class="controls">
       <span id="activeCount" class="badge">Active: 0</span>
       <span id="updated" class="updated"></span>
       <select id="trailEmp" class="sel"></select>
       <input type="date" id="trailDate" class="sel" />
-      <button type="button" class="btn" onclick="showTrail()">Show Route</button>
-      <button type="button" class="btn" onclick="clearTrail()">Clear</button>
-      <button type="button" class="btn" onclick="fitAll()">Show All</button>
-      <button type="button" class="btn" onclick="loadLiveMap()">Refresh Now</button>
+      <button type="button" class="btn" id="btnShowRoute">Show Route</button>
+      <button type="button" class="btn" id="btnClear">Clear</button>
+      <button type="button" class="btn" id="btnShowAll">Show All</button>
+      <button type="button" class="btn" id="btnRefresh">Refresh Now</button>
     </div>
   </div>
 
@@ -61,32 +61,41 @@
   <script>
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzL7afsZDxygrB6kvMBPnPgpeR65-e3g1FzTTe7avxiFemNiL0mnY3QmZN4GDwv5N5m/exec";
     const AUTO_REFRESH_MS = 15000;
+    const NAMES = [
+      "Ammer Sayyed","Ankita Nipane","Arun kharat","Bhagyashri Velhal","Bhumika Surve",
+      "Gayatri Salunke","Pranav Adagale","Purushottam Musmade","Ravi Janwade","Sayali Wayal",
+      "Sayyed Faiyaz","Shahebaz Khan","Shahidafridi Pinitod","Snehal Vanage","Tanay Jadhav",
+      "Toufik  Sayyad","Vikas Dolse","Vikas Hiranwale"
+    ];
 
     const map = L.map("map").setView([18.5204, 73.8567], 11);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
-      attribution: "© OpenStreetMap contributors"
+      attribution: "OpenStreetMap"
     }).addTo(map);
 
     const markers = new Map();
+    const trailEmp = document.getElementById("trailEmp");
+    const trailDate = document.getElementById("trailDate");
+    const trailBox = document.getElementById("trailBox");
+    const trailLayer = L.layerGroup().addTo(map);
+
     let firstFit = true;
     let loading = false;
+    let trailName = "";
 
     function esc(s) {
-      return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
-        "&": "&",
-        "<": "<",
-        ">": ">",
-        '"': """,
-        "'": "'"
-      }[c]));
+      const d = document.createElement("div");
+      d.textContent = s == null ? "" : String(s);
+      return d.innerHTML;
     }
 
     function minutesAgo(dateStr, timeStr) {
-      const d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(dateStr || "");
-      const t = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(timeStr || "");
+      const d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(dateStr || "").trim());
+      const t = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(timeStr || "").trim());
       if (!d || !t) return null;
       const dt = new Date(+d[3], +d[2] - 1, +d[1], +t[1], +t[2], +(t[3] || 0));
+      if (isNaN(dt.getTime())) return null;
       return Math.max(0, Math.round((Date.now() - dt.getTime()) / 60000));
     }
 
@@ -95,6 +104,11 @@
       if (m < 1) return " (ata)";
       if (m < 60) return " (" + m + " min purvi)";
       return " (" + Math.floor(m / 60) + " tas " + (m % 60) + " min purvi)";
+    }
+
+    function gmapsUrl(lat, lng, mapUrl) {
+      if (mapUrl && /^https?:\/\//i.test(mapUrl)) return mapUrl;
+      return "https://www.google.com/maps?q=" + lat + "," + lng;
     }
 
     async function loadLiveMap() {
@@ -108,46 +122,53 @@
         const data = await res.json();
         const list = Array.isArray(data.employees) ? data.employees : [];
 
-        countEl.innerText = "Active: " + list.length;
-        document.getElementById("updated").innerText = "Updated " + new Date().toLocaleTimeString("en-IN", { hour12: false });
+        countEl.textContent = "Active: " + list.length;
+        document.getElementById("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN", { hour12: false });
 
         const seen = new Set();
         const bounds = [];
         let html = "";
 
-        list.forEach((emp) => {
-          const lat = Number(emp.lat), lng = Number(emp.lng);
-          if (isNaN(lat) || isNaN(lng)) return;
-          seen.add(emp.name);
+        list.forEach(function (emp) {
+          const name = String(emp.name || "").trim();
+          const lat = Number(emp.lat);
+          const lng = Number(emp.lng);
+          if (!name || isNaN(lat) || isNaN(lng)) return;
+
+          seen.add(name);
           bounds.push([lat, lng]);
 
+          const url = gmapsUrl(lat, lng, emp.mapUrl);
           const mins = minutesAgo(emp.date, emp.time);
           const stale = mins !== null && mins > 5;
+          const pingLabel = mins === null ? "Clock-In Only" : (stale ? "Stale" : "Live");
+
           const popup =
-            "<b>" + esc(emp.name) + "</b><br>" +
+            "<b>" + esc(name) + "</b><br>" +
+            "Status: Logged In (" + esc(pingLabel) + ")<br>" +
             "Last Seen: " + esc(emp.time || "-") + esc(agoText(mins)) + "<br>" +
             "Coords: " + lat.toFixed(6) + ", " + lng.toFixed(6) + "<br>" +
-            '<a href="' + esc(emp.mapUrl) + '" target="_blank">Open in Google Maps</a>';
+            '<a href="' + esc(url) + '" target="_blank">Open in Google Maps</a>';
 
-          let mk = markers.get(emp.name);
+          let mk = markers.get(name);
           if (mk) {
             mk.setLatLng([lat, lng]);
-            mk.setPopupContent(popup);
+            mk.bindPopup(popup);
           } else {
             mk = L.marker([lat, lng]).bindPopup(popup).addTo(map);
-            markers.set(emp.name, mk);
+            markers.set(name, mk);
           }
 
           html +=
-            '<div class="emp-card" data-name="' + esc(emp.name) + '">' +
-              '<div class="emp-name">📍 ' + esc(emp.name) + '</div>' +
-              '<div class="emp-meta' + (stale ? " stale" : "") + '">🕒 Last Seen: ' + esc(emp.time || "-") + esc(agoText(mins)) + '</div>' +
-              '<div class="emp-meta">🌐 ' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</div>' +
-              '<a class="emp-link" href="' + esc(emp.mapUrl) + '" target="_blank" onclick="event.stopPropagation()">Google Maps ↗</a>' +
+            '<div class="emp-card" data-name="' + esc(name) + '">' +
+              '<div class="emp-name">' + esc(name) + ' [' + esc(pingLabel) + ']</div>' +
+              '<div class="emp-meta' + (stale ? " stale" : "") + '">Last Seen: ' + esc(emp.time || "-") + esc(agoText(mins)) + '</div>' +
+              '<div class="emp-meta">' + lat.toFixed(6) + ", " + lng.toFixed(6) + '</div>' +
+              '<a class="emp-link" href="' + esc(url) + '" target="_blank" onclick="event.stopPropagation()">Google Maps</a>' +
             '</div>';
         });
 
-        markers.forEach((mk, name) => {
+        markers.forEach(function (mk, name) {
           if (!seen.has(name)) { map.removeLayer(mk); markers.delete(name); }
         });
 
@@ -171,29 +192,22 @@
 
     function fitAll() {
       const pts = [];
-      markers.forEach((mk) => pts.push(mk.getLatLng()));
+      markers.forEach(function (mk) { pts.push(mk.getLatLng()); });
       if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
     }
 
-    const NAMES = ["Ammer Sayyed","Ankita Nipane","Arun kharat","Bhagyashri Velhal","Bhumika Surve","Gayatri Salunke","Pranav Adagale","Purushottam Musmade","Ravi Janwade","Sayali Wayal","Sayyed Faiyaz","Shahebaz Khan","Shahidafridi Pinitod","Snehal Vanage","Tanay Jadhav","Toufik  Sayyad","Vikas Dolse","Vikas Hiranwale"];
-    const trailEmp = document.getElementById("trailEmp");
-    const trailDate = document.getElementById("trailDate");
-    const trailBox = document.getElementById("trailBox");
-    const trailLayer = L.layerGroup().addTo(map);
-    let trailName = "";
+    trailEmp.innerHTML = '<option value="">-- Employee --</option>' +
+      NAMES.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join("");
 
-    trailEmp.innerHTML = '<option value="">-- Employee --</option>' + NAMES.map((n) => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join("");
     (function () {
       const n = new Date();
       trailDate.value = n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
     })();
-    trailDate.addEventListener("change", () => { if (trailName) showTrail(trailName); });
-    trailEmp.addEventListener("change", () => { if (trailEmp.value) showTrail(trailEmp.value); });
 
     function distM(a, b) {
       const R = 6371000, r = Math.PI / 180;
       const dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
-      const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2;
+      const x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
       return 2 * R * Math.asin(Math.sqrt(x));
     }
 
@@ -213,30 +227,30 @@
       try {
         const res = await fetch(WEB_APP_URL + "?action=getLiveTrail&name=" + encodeURIComponent(name) + "&t=" + Date.now(), { cache: "no-store" });
         const data = await res.json();
-        const p = trailDate.value.split("-");
-        const day = p[2] + "/" + p[1] + "/" + p[0];
+        const p = (trailDate.value || "").split("-");
+        const day = p.length === 3 ? (p[2] + "/" + p[1] + "/" + p[0]) : "";
 
         const pts = (data.points || [])
-          .filter((x) => x.date === day)
-          .map((x) => ({ time: x.time, lat: Number(x.lat), lng: Number(x.lng) }))
-          .filter((x) => !isNaN(x.lat) && !isNaN(x.lng));
+          .filter(function (x) { return !day || x.date === day; })
+          .map(function (x) { return { time: x.time, lat: Number(x.lat), lng: Number(x.lng) }; })
+          .filter(function (x) { return !isNaN(x.lat) && !isNaN(x.lng); });
 
         trailLayer.clearLayers();
         if (!pts.length) {
-          trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">' + esc(name) + " — " + day + '</div><div class="emp-meta">Hya divshi location data nahi.</div></div>';
+          trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">' + esc(name) + " - " + esc(day) + '</div><div class="emp-meta">Hya divshi location data nahi.</div></div>';
           return;
         }
 
         const stops = [];
-        pts.forEach((pt) => {
+        pts.forEach(function (pt) {
           const last = stops[stops.length - 1];
           if (last && distM(last, pt) < 40) last.to = pt.time;
           else stops.push({ lat: pt.lat, lng: pt.lng, from: pt.time, to: pt.time });
         });
 
-        L.polyline(pts.map((x) => [x.lat, x.lng]), { color: "#2563eb", weight: 4, opacity: 0.8 }).addTo(trailLayer);
+        L.polyline(pts.map(function (x) { return [x.lat, x.lng]; }), { color: "#2563eb", weight: 4, opacity: 0.8 }).addTo(trailLayer);
 
-        stops.forEach((s, i) => {
+        stops.forEach(function (s, i) {
           const isFirst = i === 0, isLast = i === stops.length - 1;
           const color = isLast ? "#dc2626" : isFirst ? "#16a34a" : "#2563eb";
           const label = (i + 1) + ". " + s.from + (s.to !== s.from ? " - " + s.to : "");
@@ -245,31 +259,37 @@
         });
 
         trailBox.innerHTML =
-          '<div class="trail-box"><div class="trail-head">🛣️ ' + esc(name) + " — " + day + " (" + pts.length + " points)</div>" +
-          stops.map((s, i) =>
-            '<div class="stop"><b>' + (i + 1) + ". " + esc(s.from) + (s.to !== s.from ? " → " + esc(s.to) : "") + "</b><br>" +
-            s.lat.toFixed(6) + ", " + s.lng.toFixed(6) +
-            ' <a class="emp-link" target="_blank" href="https://www.google.com/maps?q=' + s.lat + "," + s.lng + '">Maps ↗</a></div>'
-          ).join("") + "</div>";
+          '<div class="trail-box"><div class="trail-head">' + esc(name) + " - " + esc(day) + " (" + pts.length + " points)</div>" +
+          stops.map(function (s, i) {
+            return '<div class="stop"><b>' + (i + 1) + ". " + esc(s.from) + (s.to !== s.from ? " -> " + esc(s.to) : "") + "</b><br>" +
+              s.lat.toFixed(6) + ", " + s.lng.toFixed(6) +
+              ' <a class="emp-link" target="_blank" href="https://www.google.com/maps?q=' + s.lat + "," + s.lng + '">Maps</a></div>';
+          }).join("") + "</div>";
 
-        if (!quiet) map.fitBounds(pts.map((x) => [x.lat, x.lng]), { padding: [40, 40], maxZoom: 17 });
+        if (!quiet) map.fitBounds(pts.map(function (x) { return [x.lat, x.lng]; }), { padding: [40, 40], maxZoom: 17 });
       } catch (err) {
         trailBox.innerHTML = '<div class="emp-meta" style="color:red;">Route error: ' + esc(err.message) + "</div>";
       }
     }
 
-    setInterval(() => { if (trailName) showTrail(trailName, true); }, AUTO_REFRESH_MS);
+    document.getElementById("btnShowRoute").addEventListener("click", function () { showTrail(); });
+    document.getElementById("btnClear").addEventListener("click", clearTrail);
+    document.getElementById("btnShowAll").addEventListener("click", fitAll);
+    document.getElementById("btnRefresh").addEventListener("click", loadLiveMap);
+    trailDate.addEventListener("change", function () { if (trailName) showTrail(trailName); });
+    trailEmp.addEventListener("change", function () { if (trailEmp.value) showTrail(trailEmp.value); });
 
-    document.getElementById("empList").addEventListener("click", (e) => {
+    document.getElementById("empList").addEventListener("click", function (e) {
       const card = e.target.closest(".emp-card");
       if (!card) return;
       showTrail(card.dataset.name);
     });
 
-    document.addEventListener("visibilitychange", () => {
+    document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "visible") loadLiveMap();
     });
 
+    setInterval(function () { if (trailName) showTrail(trailName, true); }, AUTO_REFRESH_MS);
     loadLiveMap();
     setInterval(loadLiveMap, AUTO_REFRESH_MS);
   </script>
