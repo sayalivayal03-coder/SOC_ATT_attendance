@@ -17,10 +17,12 @@
     .btn:hover{background:#d97706;color:#fff}
     .btn.secondary{background:#e2e8f0;color:#0f172a}
     .btn.secondary:hover{background:#cbd5e1}
+    .btn.secondary.active{background:#2563eb;color:#fff}
     .wrap{display:grid;grid-template-columns:1fr 360px;gap:12px;padding:12px;height:calc(100vh - 64px)}
     #map{width:100%;height:100%;min-height:420px;border-radius:12px;border:1px solid #cbd5e1;box-shadow:0 4px 14px rgba(0,0,0,.06);z-index:1}
     .sidebar{background:#fff;border-radius:12px;border:1px solid #cbd5e1;padding:12px;overflow-y:auto;box-shadow:0 4px 14px rgba(0,0,0,.06)}
     .sidebar h2{margin:0 0 10px;font-size:14px;color:#1a365d;display:flex;justify-content:space-between;align-items:center}
+    .search{width:100%;padding:8px 10px;margin-bottom:10px;border-radius:8px;border:1px solid #cbd5e1;font-size:12px}
     .emp-card{border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px 12px;margin-bottom:9px;cursor:pointer;transition:.15s}
     .emp-card:hover,.emp-card.active{border-color:#2563eb;background:#eff6ff}
     .emp-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
@@ -32,6 +34,10 @@
     .emp-meta{font-size:11px;color:#475569;margin-top:4px}
     .emp-link{display:inline-block;margin-top:5px;font-size:11px;font-weight:700;color:#16a34a;text-decoration:none}
     .empty{padding:16px;text-align:center;color:#64748b;font-size:13px}
+    .person-marker{display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-88%);cursor:pointer}
+    .person-marker.focused{transform:translate(-50%,-88%) scale(1.12);z-index:999}
+    .person-photo{width:46px;height:46px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 6px 14px rgba(0,0,0,.35);background:#1e293b}
+    .person-tag{margin-top:2px;background:#0f172a;color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.3)}
     @media(max-width:900px){
       .wrap{grid-template-columns:1fr;height:auto}
       #map{height:380px}
@@ -44,6 +50,7 @@
     <div class="controls">
       <span id="activeCount" class="badge">Logged In: 0</span>
       <span id="updated" class="updated"></span>
+      <button type="button" class="btn secondary" id="btnToday">Today Only</button>
       <button type="button" class="btn secondary" id="btnAll">Show All Routes</button>
       <button type="button" class="btn" id="btnRefresh">Refresh Now</button>
     </div>
@@ -56,6 +63,7 @@
         <span>Logged-In Employees & Movement</span>
         <span id="focusLabel" style="font-size:11px;color:#2563eb;font-weight:600;">All</span>
       </h2>
+      <input type="text" id="searchEmp" class="search" placeholder="Search employee name..." />
       <div id="empList"><div class="empty">Loading live employees...</div></div>
     </div>
   </div>
@@ -64,7 +72,7 @@
   <script>
     // !!! index.html madhla ekach /exec URL ithe theva !!!
     var WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwA-hUw3TEm8Jl7M-mZMvMI1MjrmXn-L_0saKtnjl6Lsvw3erm4Txqg3mC4jdfPPP7V/exec";
-    var REFRESH_MS = 15000;
+    var REFRESH_MS = 10000;
 
     var PALETTE = [
       "#2563eb", "#16a34a", "#dc2626", "#9333ea", "#ea580c",
@@ -81,8 +89,11 @@
     var routesLayer = L.layerGroup().addTo(map);
 
     var activeEmployees = [];
+    var trailCache = new Map();
     var colorMap = new Map();
     var focusedName = "";
+    var todayOnly = false;
+    var showRoutes = true;
     var isLoading = false;
     var firstFit = true;
 
@@ -102,6 +113,15 @@
         colorMap.set(key, PALETTE[colorMap.size % PALETTE.length]);
       }
       return colorMap.get(key);
+    }
+
+    function svgPerson(color) {
+      return (
+        '<svg viewBox="0 0 64 78" width="46" height="56" xmlns="http://www.w3.org/2000/svg">' +
+          '<circle cx="32" cy="20" r="11" fill="#fde68a" stroke="#0f172a" stroke-width="2.5"/>' +
+          '<path d="M14 70 C14 46, 22 36, 32 36 C42 36, 50 46, 50 70 Z" fill="' + color + '" stroke="#0f172a" stroke-width="2.5"/>' +
+        '</svg>'
+      );
     }
 
     function todayDDMMYYYY() {
@@ -153,7 +173,45 @@
       return (Date.now() - ts) <= 5 * 60 * 1000;
     }
 
+    function computeOffsets(list) {
+      var groups = new Map();
+      list.forEach(function(emp, idx) {
+        var lat = Number(emp.lat), lng = Number(emp.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+        var key = lat.toFixed(5) + "," + lng.toFixed(5);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(idx);
+      });
+      var offsets = new Map();
+      groups.forEach(function(idxs) {
+        if (idxs.length === 1) {
+          offsets.set(idxs[0], [0, 0]);
+          return;
+        }
+        var radius = 0.00022;
+        idxs.forEach(function(idx, i) {
+          var angle = (2 * Math.PI * i) / idxs.length;
+          offsets.set(idx, [Math.cos(angle) * radius, Math.sin(angle) * radius]);
+        });
+      });
+      return offsets;
+    }
+
+    function getVisibleEmployees() {
+      var q = normName(document.getElementById("searchEmp").value);
+      var today = todayDDMMYYYY();
+      return activeEmployees.filter(function(emp) {
+        var okName = !q || normName(emp.name).indexOf(q) !== -1;
+        var okDay = !todayOnly || cleanDate(emp.date) === today;
+        return okName && okDay;
+      });
+    }
+
     async function fetchTrailForEmployee(name, dayStr) {
+      var key = normName(name) + "|" + dayStr;
+      var cached = trailCache.get(key);
+      if (cached && (Date.now() - cached.ts) < 12000) return cached.pts;
+
       try {
         var res = await fetch(
           WEB_APP_URL + "?action=getLiveTrail&name=" + encodeURIComponent(name) + "&t=" + Date.now(),
@@ -161,7 +219,7 @@
         );
         var data = await res.json();
         var target = normName(name);
-        return (data.points || [])
+        var pts = (data.points || [])
           .filter(function(p) { return !p.name || normName(p.name) === target; })
           .map(function(p) {
             return {
@@ -175,25 +233,28 @@
             return !isNaN(p.lat) && !isNaN(p.lng) && (p.lat !== 0 || p.lng !== 0) &&
               (!dayStr || p.date === dayStr);
           });
+        trailCache.set(key, { pts: pts, ts: Date.now() });
+        return pts;
       } catch (e) {
-        return [];
+        return cached ? cached.pts : [];
       }
     }
 
-    async function renderRoutes() {
+    async function renderRoutes(visible) {
       routesLayer.clearLayers();
+      if (!showRoutes && !focusedName) return;
+
       var dayStr = todayDDMMYYYY();
       var targets = focusedName
-        ? activeEmployees.filter(function(e) { return normName(e.name) === normName(focusedName); })
-        : activeEmployees;
+        ? visible.filter(function(e) { return normName(e.name) === normName(focusedName); })
+        : visible;
 
+      var trails = await Promise.all(targets.map(function(e) { return fetchTrailForEmployee(e.name, dayStr); }));
       var allBounds = [];
 
-      for (var i = 0; i < targets.length; i++) {
-        var emp = targets[i];
+      targets.forEach(function(emp, i) {
         var col = getColor(emp.name);
-        var pts = await fetchTrailForEmployee(emp.name, dayStr);
-
+        var pts = trails[i] || [];
         if (pts.length > 1) {
           var latlngs = pts.map(function(p) { return [p.lat, p.lng]; });
           L.polyline(latlngs, {
@@ -202,7 +263,6 @@
             opacity: 0.85
           }).addTo(routesLayer);
 
-          // Start point marker
           L.circleMarker(latlngs[0], {
             radius: 6,
             color: "#fff",
@@ -215,10 +275,10 @@
         } else if (!isNaN(emp.lat) && !isNaN(emp.lng)) {
           allBounds.push([emp.lat, emp.lng]);
         }
-      }
+      });
 
       if (allBounds.length > 0 && (firstFit || focusedName)) {
-        map.fitBounds(allBounds, { padding: [35, 35], maxZoom: 16 });
+        map.fitBounds(allBounds, { padding: [45, 45], maxZoom: 16 });
         firstFit = false;
       }
     }
@@ -229,16 +289,19 @@
       var countEl = document.getElementById("activeCount");
       var focusEl = document.getElementById("focusLabel");
 
-      countEl.textContent = "Logged In: " + activeEmployees.length;
-      focusEl.textContent = focusedName ? focusedName : "All";
+      var visible = getVisibleEmployees();
+      var offsets = computeOffsets(visible);
 
-      if (!activeEmployees.length) {
+      countEl.textContent = "Logged In: " + visible.length;
+      focusEl.textContent = focusedName ? focusedName : (todayOnly ? "Today" : "All");
+
+      if (!visible.length) {
         empListEl.innerHTML = '<div class="empty">Sadhya konihi logged-in nahiye.</div>';
-        return;
+        return Promise.resolve();
       }
 
       var html = "";
-      activeEmployees.forEach(function(emp) {
+      visible.forEach(function(emp, idx) {
         var name = String(emp.name || "").trim();
         var lat = Number(emp.lat);
         var lng = Number(emp.lng);
@@ -250,14 +313,27 @@
         var live = isLivePing(normD, normT);
         var url = emp.mapUrl || ("https://www.google.com/maps?q=" + lat + "," + lng);
         var isActive = focusedName && normName(focusedName) === normName(name);
+        var dOff = offsets.get(idx) || [0, 0];
+        var pLat = lat + dOff[0];
+        var pLng = lng + dOff[1];
 
-        var mk = L.circleMarker([lat, lng], {
-          radius: isActive ? 12 : 9,
-          color: "#ffffff",
-          weight: 2.5,
-          fillColor: col,
-          fillOpacity: 1
-        }).bindPopup(
+        var img = emp.image || emp.photo || emp.avatar;
+        var figure = (img && String(img).indexOf("http") === 0)
+          ? '<img class="person-photo" src="' + esc(img) + '" alt="' + esc(name) + '">'
+          : svgPerson(col);
+
+        var shortName = name.split(" ")[0];
+        var icon = L.divIcon({
+          className: "",
+          html:
+            '<div class="person-marker' + (isActive ? " focused" : "") + '">' +
+              figure +
+              '<div class="person-tag">' + esc(shortName) + '</div>' +
+            '</div>',
+          iconSize: [0, 0]
+        });
+
+        var mk = L.marker([pLat, pLng], { icon: icon }).bindPopup(
           "<b>" + esc(name) + "</b><br>" +
           "Status: " + (live ? "Live" : "Logged In") + "<br>" +
           "Last Seen: " + esc(normD + " " + normT) + "<br>" +
@@ -266,9 +342,8 @@
         );
 
         mk.on("click", function() {
-          focusedName = name;
+          focusedName = isActive ? "" : name;
           renderSidebarAndMarkers();
-          renderRoutes();
         });
         mk.addTo(markersLayer);
 
@@ -288,11 +363,13 @@
 
       empListEl.querySelectorAll(".emp-card").forEach(function(card) {
         card.addEventListener("click", function() {
-          focusedName = card.getAttribute("data-name") || "";
+          var clicked = card.getAttribute("data-name") || "";
+          focusedName = (normName(focusedName) === normName(clicked)) ? "" : clicked;
           renderSidebarAndMarkers();
-          renderRoutes();
         });
       });
+
+      return renderRoutes(visible);
     }
 
     async function loadAllLive() {
@@ -303,13 +380,11 @@
         var data = await res.json();
         activeEmployees = Array.isArray(data.employees) ? data.employees : [];
 
-        // Jar focused employee logout zala asel tar All var ya
         if (focusedName && !activeEmployees.some(function(e) { return normName(e.name) === normName(focusedName); })) {
           focusedName = "";
         }
 
-        renderSidebarAndMarkers();
-        await renderRoutes();
+        await renderSidebarAndMarkers();
         document.getElementById("updated").textContent = "Updated: " + new Date().toLocaleTimeString("en-IN");
       } catch (e) {
         document.getElementById("empList").innerHTML = '<div class="empty">Live data load karta aala nahi.</div>';
@@ -320,14 +395,27 @@
 
     document.getElementById("btnRefresh").addEventListener("click", function() {
       firstFit = true;
+      trailCache.clear();
       loadAllLive();
+    });
+
+    document.getElementById("btnToday").addEventListener("click", function() {
+      todayOnly = !todayOnly;
+      this.classList.toggle("active", todayOnly);
+      firstFit = true;
+      renderSidebarAndMarkers();
     });
 
     document.getElementById("btnAll").addEventListener("click", function() {
       focusedName = "";
+      showRoutes = !showRoutes;
+      this.classList.toggle("active", !showRoutes);
       firstFit = true;
       renderSidebarAndMarkers();
-      renderRoutes();
+    });
+
+    document.getElementById("searchEmp").addEventListener("input", function() {
+      renderSidebarAndMarkers();
     });
 
     loadAllLive();
