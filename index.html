@@ -3,565 +3,364 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Employee Attendance & Face Verification - Shree Om Construction</title>
+  <title>Live Logged-In Employees Map - Shree Om Construction</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
-    body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      text-align: center;
-      margin: 0;
-      padding: 20px;
-      background: linear-gradient(135deg, #f0f4ff, #e6ecff);
-      color: #2c3e50;
-    }
-    .card {
-      max-width: 440px;
-      margin: 20px auto;
-      background: #ffffff;
-      padding: 24px;
-      border-radius: 14px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-    }
-    .logo {
-      display: block;
-      max-width: 260px;
-      width: 100%;
-      height: auto;
-      margin: 0 auto 14px;
-      object-fit: contain;
-    }
-    .header-title {
-      margin-bottom: 14px;
-      font-weight: 700;
-      font-size: 20px;
-      color: #1a365d;
-    }
-    .name-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      margin-top: 8px;
-      margin-bottom: 14px;
-    }
-    select {
-      flex: 1;
-      min-width: 0;
-      padding: 11px;
-      font-size: 15px;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      background-color: #f8fafc;
-    }
-    .btn-help {
-      padding: 11px 14px;
-      font-size: 14px;
-      font-weight: 700;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      background-color: #f59e0b;
-      color: #1e293b;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .btn-help:hover {
-      background-color: #d97706;
-      color: #ffffff;
-    }
-    .camera-wrapper {
-      position: relative;
-      width: 100%;
-      max-width: 360px;
-      height: 260px;
-      margin: 0 auto;
-      border-radius: 12px;
-      border: 2px solid #cbd5e1;
-      background: #0f172a;
-      overflow: hidden;
-    }
-    video {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transform: scaleX(-1);
-      display: block;
-    }
-    #guideOverlay {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 2;
-      pointer-events: none;
-      display: block;
-    }
-    #trackingBadge {
-      display: none;
-      margin-top: 12px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      background: #dcfce7;
-      color: #166534;
-    }
-    #status {
-      margin-top: 14px;
-      font-weight: 600;
-      font-size: 14px;
-      min-height: 24px;
-      word-break: break-word;
-    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#f1f5f9;color:#1e293b}
+    .topbar{background:#1a365d;color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+    .topbar h1{margin:0;font-size:18px;font-weight:700}
+    .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .badge{background:#16a34a;color:#fff;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700}
+    .updated{font-size:12px;color:#cbd5e1}
+    .btn{border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;background:#f59e0b;color:#0f172a}
+    .btn:hover{background:#d97706;color:#fff}
+    .container{display:grid;grid-template-columns:1fr 320px;gap:14px;padding:14px;height:calc(100vh - 64px)}
+    #map{width:100%;height:100%;min-height:420px;border-radius:12px;border:1px solid #cbd5e1;box-shadow:0 4px 14px rgba(0,0,0,.06);z-index:1}
+    .sidebar{background:#fff;border-radius:12px;border:1px solid #cbd5e1;padding:14px;overflow-y:auto;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+    .sidebar h2{margin:0 0 10px;font-size:15px;color:#1a365d}
+    .emp-card{border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px 12px;margin-bottom:10px;cursor:pointer}
+    .emp-card:hover,.emp-card.active{border-color:#2563eb;background:#eff6ff}
+    .emp-name{font-weight:700;color:#0f172a;font-size:14px}
+    .emp-meta{font-size:12px;color:#475569;margin-top:4px}
+    .emp-meta.stale{color:#b45309;font-weight:700}
+    .emp-link{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:#16a34a;text-decoration:none}
+    .sel{padding:7px;border-radius:8px;border:none;font-size:13px;max-width:150px}
+    .trail-box{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #e2e8f0}
+    .trail-head{font-size:13px;font-weight:700;color:#1a365d;margin-bottom:8px}
+    .stop{font-size:12px;color:#334155;padding:6px 8px;border-left:4px solid #2563eb;background:#f8fafc;margin-bottom:6px;border-radius:0 6px 6px 0}
+    .stop.latest{border-left-color:#dc2626;background:#fef2f2}
+    .stop b{color:#0f172a}
+    @media (max-width:820px){.container{grid-template-columns:1fr;height:auto}#map{height:380px}}
   </style>
 </head>
 <body>
-  <div class="card">
-    <img src="https://lh3.googleusercontent.com/d/1ol3Nw0KMQFcyMzdU6TGfS9OpNooxtDBg" alt="Shree Om Construction Logo" class="logo" />
-
-    <div class="header-title">Attendance System</div>
-
-    <label for="employeeName"><strong>Select Employee Name:</strong></label>
-    <div class="name-row">
-      <select id="employeeName" onchange="onEmployeeSelected()">
-        <option value="">-- Select Name --</option>
-        <option value="Ammer Sayyed">Ammer Sayyed</option>
-        <option value="Ankita Nipane">Ankita Nipane</option>
-        <option value="Arun kharat">Arun kharat</option>
-        <option value="Bhagyashri Velhal">Bhagyashri Velhal</option>
-        <option value="Bhumika Surve">Bhumika Surve</option>
-        <option value="Gayatri Salunke">Gayatri Salunke</option>
-        <option value="Pranav Adagale">Pranav Adagale</option>
-        <option value="Purushottam Musmade">Purushottam Musmade</option>
-        <option value="Ravi Janwade">Ravi Janwade</option>
-        <option value="Sayali Wayal">Sayali Wayal</option>
-        <option value="Sayyed Faiyaz">Sayyed Faiyaz</option>
-        <option value="Shahebaz Khan">Shahebaz Khan</option>
-        <option value="Shahidafridi Pinitod">Shahidafridi Pinitod</option>
-        <option value="Snehal Vanage">Snehal Vanage</option>
-        <option value="Tanay Jadhav">Tanay Jadhav</option>
-        <option value="Toufik  Sayyad">Toufik  Sayyad</option>
-        <option value="Vikas Dolse">Vikas Dolse</option>
-        <option value="Vikas Hiranwale">Vikas Hiranwale</option>
-      </select>
-      <button type="button" class="btn-help" onclick="sendHelpMail()">Help</button>
+  <div class="topbar">
+    <h1>🗺️ Live Employees Map</h1>
+    <div class="controls">
+      <span id="activeCount" class="badge">Active: 0</span>
+      <span id="updated" class="updated"></span>
+      <select id="trailEmp" class="sel"></select>
+      <input type="date" id="trailDate" class="sel" />
+      <button type="button" class="btn" onclick="showTrail()">Show Route</button>
+      <button type="button" class="btn" onclick="clearTrail()">Clear</button>
+      <button type="button" class="btn" onclick="fitAll()">Show All</button>
+      <button type="button" class="btn" onclick="loadLiveMap()">Refresh Now</button>
     </div>
-
-    <div class="camera-wrapper">
-      <video id="video" autoplay playsinline muted></video>
-      <canvas id="guideOverlay" width="360" height="260"></canvas>
-    </div>
-
-    <div id="trackingBadge">Location tracking chalu ahe...</div>
-    <div id="status">Starting system...</div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <div class="container">
+    <div id="map"></div>
+    <div class="sidebar">
+      <div id="trailBox"></div>
+      <h2>Currently Logged-In Employees</h2>
+      <div id="empList">Loading live locations...</div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
-    // Updated Web App URL (match with live-map.html)
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzL7afsZDxygrB6kvMBPnPgpeR65-e3g1FzTTe7avxiFemNiL0mnY3QmZN4GDwv5N5m/exec";
-    const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
-    const ADMIN_EMAIL = "misexce.shreeomconstruction@gmail.com";
-    const MATCH_LIMIT = 0.50;
+    const AUTO_REFRESH_MS = 15000;
 
-    // Live location dar 30 seconds ni Google Sheet (LiveTrail) madhe save hoil
-    const LIVE_TRACK_INTERVAL_MS = 30000;
+    const map = L.map("map").setView([18.5204, 73.8567], 11);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "© OpenStreetMap contributors"
+    }).addTo(map);
 
-    let modelsLoaded = false;
-    let isProcessing = false;
-    let cachedLocation = null;
-    let liveTrackTimer = null;
-    let activeTrackingEmployee = null;
+    const markers = new Map();
+    const latestEmpMap = new Map();
+    let firstFit = true;
+    let loading = false;
 
-    const empSelect = document.getElementById("employeeName");
-    const video = document.getElementById("video");
-    const statusBox = document.getElementById("status");
-    const trackingBadge = document.getElementById("trackingBadge");
-    const guideCanvas = document.getElementById("guideOverlay");
-    const tinyOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
-
-    function drawFaceGuide(color) {
-      if (!guideCanvas) return;
-      const ctx = guideCanvas.getContext("2d");
-      const w = guideCanvas.width;
-      const h = guideCanvas.height;
-
-      ctx.clearRect(0, 0, w, h);
-      ctx.save();
-      ctx.strokeStyle = color || "#4ade80";
-      ctx.lineWidth = 4.5;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-
-      ctx.beginPath();
-      ctx.moveTo(w * 0.50, h * 0.11);
-      ctx.bezierCurveTo(w * 0.38, h * 0.11, w * 0.35, h * 0.22, w * 0.35, h * 0.35);
-      ctx.bezierCurveTo(w * 0.35, h * 0.48, w * 0.41, h * 0.56, w * 0.45, h * 0.60);
-      ctx.lineTo(w * 0.45, h * 0.66);
-      ctx.bezierCurveTo(w * 0.26, h * 0.70, w * 0.15, h * 0.80, w * 0.12, h * 0.96);
-      ctx.lineTo(w * 0.88, h * 0.96);
-      ctx.bezierCurveTo(w * 0.85, h * 0.80, w * 0.74, h * 0.70, w * 0.55, h * 0.66);
-      ctx.lineTo(w * 0.55, h * 0.60);
-      ctx.bezierCurveTo(w * 0.59, h * 0.56, w * 0.65, h * 0.48, w * 0.65, h * 0.35);
-      ctx.bezierCurveTo(w * 0.65, h * 0.22, w * 0.62, h * 0.11, w * 0.50, h * 0.11);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.restore();
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+        "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
+      }[c]));
     }
 
-    function showStatus(msg, color) {
-      statusBox.innerText = msg;
-      statusBox.style.color = color || "#2c3e50";
-    }
-
-    async function sendLivePointNow(empName) {
-      if (!empName) return;
-      try {
-        // Fresh GPS ghe (cache vapru nako live tracking sathi)
-        const loc = await getFreshLocation();
-        await fetch(WEB_APP_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "liveTracking",
-            name: empName,
-            lat: loc.lat,
-            lng: loc.lng,
-            trackedAt: new Date().toISOString()
-          })
-        });
-        const t = new Date().toLocaleTimeString("en-IN", { hour12: false });
-        trackingBadge.style.display = "inline-block";
-        trackingBadge.innerText = "📍 Live ON (" + empName + ") • " + t + " (" + loc.lat + ", " + loc.lng + ")";
-      } catch (err) {
-        trackingBadge.style.display = "inline-block";
-        trackingBadge.innerText = "⚠️ GPS error (" + empName + "): " + err.message;
+    // Normalize any date ("dd/MM/yyyy", "yyyy-MM-dd", "M/d/yyyy", ISO) -> "dd/MM/yyyy"
+    function normDate(raw) {
+      if (!raw) return "";
+      const s = String(raw).trim();
+      let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+      if (m) return String(m[1]).padStart(2, "0") + "/" + String(m[2]).padStart(2, "0") + "/" + m[3];
+      m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+      if (m) return String(m[3]).padStart(2, "0") + "/" + String(m[2]).padStart(2, "0") + "/" + m[1];
+      const dt = new Date(s);
+      if (!isNaN(dt.getTime())) {
+        return String(dt.getDate()).padStart(2, "0") + "/" + String(dt.getMonth() + 1).padStart(2, "0") + "/" + dt.getFullYear();
       }
+      return s;
     }
 
-    function startLiveTracking(empName) {
-      stopLiveTracking();
-      activeTrackingEmployee = empName;
-      trackingBadge.style.display = "inline-block";
-      trackingBadge.innerText = "📍 Location tracking ON (" + empName + ")";
-
-      // Lagech ekda send kar
-      sendLivePointNow(empName);
-
-      // Mag dar 30 seconds ni send kar
-      liveTrackTimer = setInterval(() => {
-        if (activeTrackingEmployee) {
-          sendLivePointNow(activeTrackingEmployee);
-        }
-      }, LIVE_TRACK_INTERVAL_MS);
+    function toInputDate(ddmmyyyy) {
+      const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(ddmmyyyy || "");
+      return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
     }
 
-    function stopLiveTracking() {
-      if (liveTrackTimer) {
-        clearInterval(liveTrackTimer);
-        liveTrackTimer = null;
-      }
-      activeTrackingEmployee = null;
-      trackingBadge.style.display = "none";
+    function parseTs(dateStr, timeStr) {
+      const d = normDate(dateStr);
+      const dm = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d);
+      const tm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(timeStr || "").trim());
+      if (!dm || !tm) return 0;
+      return new Date(+dm[3], +dm[2] - 1, +dm[1], +tm[1], +tm[2], +(tm[3] || 0)).getTime();
     }
 
-    async function sendHelpMail() {
-      const selectedEmployee = empSelect.value.trim();
-      if (!selectedEmployee) {
-        showStatus("⚠️ Please select an employee name first and then click Help.", "red");
-        return;
-      }
+    function minutesAgo(dateStr, timeStr) {
+      const ts = parseTs(dateStr, timeStr);
+      if (!ts) return null;
+      return Math.max(0, Math.round((Date.now() - ts) / 60000));
+    }
 
-      showStatus("Sending Profile Reset Approval email for '" + selectedEmployee + "'...", "#d97706");
+    function agoText(m) {
+      if (m === null) return "";
+      if (m < 1) return " (ata)";
+      if (m < 60) return " (" + m + " min purvi)";
+      return " (" + Math.floor(m / 60) + " tas " + (m % 60) + " min purvi)";
+    }
+
+    function gmapsUrl(lat, lng, mapUrl) {
+      if (mapUrl && /^https?:\/\//i.test(mapUrl)) return mapUrl;
+      return `https://www.google.com/maps?q=${lat},${lng}`;
+    }
+
+    function syncDropdownOptions(namesFromApi) {
+      const sel = document.getElementById("trailEmp");
+      const current = sel.value;
+      const merged = Array.from(new Set([...NAMES, ...namesFromApi])).filter(Boolean).sort((a, b) => a.localeCompare(b));
+      sel.innerHTML = '<option value="">-- Employee --</option>' +
+        merged.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+      if (current) sel.value = current;
+    }
+
+    async function loadLiveMap() {
+      if (loading) return;
+      loading = true;
+      const empListEl = document.getElementById("empList");
+      const countEl = document.getElementById("activeCount");
 
       try {
-        await fetch(WEB_APP_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "requestEmployeeResetHelp",
-            requestType: "Profile Image Reset",
-            employeeName: selectedEmployee,
-            adminEmail: ADMIN_EMAIL,
-            requestedAt: new Date().toLocaleString("en-IN")
-          })
+        const res = await fetch(WEB_APP_URL + "?action=getActiveLiveMap&t=" + Date.now(), { cache: "no-store" });
+        const data = await res.json();
+        const list = Array.isArray(data.employees) ? data.employees : [];
+
+        countEl.innerText = "Active: " + list.length;
+        document.getElementById("updated").innerText = "Updated " + new Date().toLocaleTimeString("en-IN", { hour12: false });
+
+        latestEmpMap.clear();
+        const seen = new Set();
+        const bounds = [];
+        let html = "";
+
+        list.forEach((emp) => {
+          const name = String(emp.name || "").trim();
+          const lat = Number(emp.lat), lng = Number(emp.lng);
+          if (!name || isNaN(lat) || isNaN(lng)) return;
+
+          const normD = normDate(emp.date);
+          const url = gmapsUrl(lat, lng, emp.mapUrl);
+          latestEmpMap.set(name, { ...emp, name, lat, lng, date: normD, mapUrl: url });
+
+          seen.add(name);
+          bounds.push([lat, lng]);
+
+          const mins = minutesAgo(normD, emp.time);
+          const stale = mins !== null && mins > 5;
+          const popup =
+            "<b>" + esc(name) + "</b><br>" +
+            "Last Seen: " + esc(normD ? normD + " " : "") + esc(emp.time || "-") + esc(agoText(mins)) + "<br>" +
+            "Coords: " + lat.toFixed(6) + ", " + lng.toFixed(6) + "<br>" +
+            '<a href="' + esc(url) + '" target="_blank">Open in Google Maps</a>';
+
+          let mk = markers.get(name);
+          if (mk) {
+            mk.setLatLng([lat, lng]);
+            mk.setPopupContent(popup);
+          } else {
+            mk = L.marker([lat, lng]).bindPopup(popup).addTo(map);
+            markers.set(name, mk);
+          }
+
+          const isSelected = trailName === name ? " active" : "";
+          html +=
+            '<div class="emp-card' + isSelected + '" data-name="' + esc(name) + '">' +
+              '<div class="emp-name">📍 ' + esc(name) + '</div>' +
+              '<div class="emp-meta' + (stale ? " stale" : "") + '">🕒 Last Seen: ' + esc(normD ? normD + " " : "") + esc(emp.time || "-") + esc(agoText(mins)) + '</div>' +
+              '<div class="emp-meta">🌐 ' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</div>' +
+              '<a class="emp-link" href="' + esc(url) + '" target="_blank" onclick="event.stopPropagation()">Google Maps ↗</a>' +
+            '</div>';
         });
-        showStatus("✅ Approval email for '" + selectedEmployee + "' sent to (" + ADMIN_EMAIL + ").", "green");
-      } catch (err) {
-        showStatus("❌ Failed to send Help email: " + err.message, "red");
-      }
-    }
 
-    function warmUpLocation() {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          cachedLocation = {
-            lat: pos.coords.latitude.toFixed(6),
-            lng: pos.coords.longitude.toFixed(6)
-          };
-        },
-        () => {},
-        { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
-      );
-    }
+        syncDropdownOptions(Array.from(seen));
 
-    window.addEventListener("load", async function () {
-      drawFaceGuide("#4ade80");
-      showStatus("Starting camera and face models...", "#d35400");
-      warmUpLocation();
-      await Promise.all([startCamera(), loadFaceModels()]);
+        markers.forEach((mk, name) => {
+          if (!seen.has(name)) { map.removeLayer(mk); markers.delete(name); }
+        });
 
-      if (!modelsLoaded) return;
-
-      const params = new URLSearchParams(window.location.search);
-      const urlEmp = (params.get("emp") || "").trim();
-      if (urlEmp) {
-        const matchOption = Array.from(empSelect.options).find(
-          (opt) => opt.value.toLowerCase() === urlEmp.toLowerCase()
-        );
-        if (matchOption) {
-          empSelect.value = matchOption.value;
-          runInstantAttendance(matchOption.value);
+        if (bounds.length === 0) {
+          empListEl.innerHTML = '<div class="emp-meta">Sadhya konihi logged-in nahi.</div>';
           return;
         }
-      }
 
-      showStatus("✅ Ready! Select your name.", "green");
+        empListEl.innerHTML = html;
+
+        if (firstFit) {
+          map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+          firstFit = false;
+        }
+      } catch (err) {
+        empListEl.innerHTML = '<div class="emp-meta" style="color:red;">Error loading map: ' + esc(err.message) + '</div>';
+      } finally {
+        loading = false;
+      }
+    }
+
+    function fitAll() {
+      const pts = [];
+      markers.forEach((mk) => pts.push(mk.getLatLng()));
+      if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+    }
+
+    const NAMES = ["Ammer Sayyed","Ankita Nipane","Arun kharat","Bhagyashri Velhal","Bhumika Surve","Gayatri Salunke","Pranav Adagale","Purushottam Musmade","Ravi Janwade","Sayali Wayal","Sayyed Faiyaz","Shahebaz Khan","Shahidafridi Pinitod","Snehal Vanage","Tanay Jadhav","Toufik  Sayyad","Vikas Dolse","Vikas Hiranwale"];
+    const trailEmp = document.getElementById("trailEmp");
+    const trailDate = document.getElementById("trailDate");
+    const trailBox = document.getElementById("trailBox");
+    const trailLayer = L.layerGroup().addTo(map);
+    let trailName = "";
+
+    syncDropdownOptions([]);
+    (function () {
+      const n = new Date();
+      trailDate.value = n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
+    })();
+    trailDate.addEventListener("change", () => { if (trailName) showTrail(trailName); });
+    trailEmp.addEventListener("change", () => { if (trailEmp.value) showTrail(trailEmp.value); });
+
+    function distM(a, b) {
+      const R = 6371000, r = Math.PI / 180;
+      const dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
+      const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(x));
+    }
+
+    function clearTrail() {
+      trailName = "";
+      trailLayer.clearLayers();
+      trailBox.innerHTML = "";
+      document.querySelectorAll(".emp-card.active").forEach((el) => el.classList.remove("active"));
+    }
+
+    async function showTrail(name, quiet, opts = {}) {
+      name = (name || trailEmp.value || "").trim();
+      if (!name) { trailBox.innerHTML = '<div class="emp-meta">Aadhi employee select kara.</div>'; return; }
+      trailName = name;
+      trailEmp.value = name;
+      if (!quiet) trailBox.innerHTML = '<div class="emp-meta">Route load hot ahe...</div>';
+
+      try {
+        const res = await fetch(WEB_APP_URL + "?action=getLiveTrail&name=" + encodeURIComponent(name) + "&t=" + Date.now(), { cache: "no-store" });
+        const data = await res.json();
+
+        const allPts = (data.points || [])
+          .map((x) => {
+            const d = normDate(x.date);
+            const t = String(x.time || "").trim();
+            return { date: d, time: t, lat: Number(x.lat), lng: Number(x.lng), ts: parseTs(d, t) };
+          })
+          .filter((x) => !isNaN(x.lat) && !isNaN(x.lng))
+          .sort((a, b) => a.ts - b.ts);
+
+        const p = (trailDate.value || "").split("-");
+        let day = p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : "";
+        let pts = day ? allPts.filter((x) => x.date === day) : allPts;
+        let note = "";
+
+        // Jar selected date la data nasel, pan latest live employee row / trail point asel tar to dakhav
+        if (!pts.length && allPts.length) {
+          const latest = allPts[allPts.length - 1];
+          day = latest.date;
+          if (!quiet && opts.syncDate) trailDate.value = toInputDate(day);
+          pts = allPts.filter((x) => x.date === day);
+          note = " (latest available date)";
+        } else if (!pts.length && latestEmpMap.has(name)) {
+          const live = latestEmpMap.get(name);
+          pts = [{ date: live.date, time: live.time, lat: live.lat, lng: live.lng, ts: parseTs(live.date, live.time) }];
+          day = live.date || "Latest";
+          note = " (current live ping only)";
+        }
+
+        trailLayer.clearLayers();
+        if (!pts.length) {
+          trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">' + esc(name) + " — " + esc(day) + '</div><div class="emp-meta">Hya divshi location data nahi.</div></div>';
+          return;
+        }
+
+        const stops = [];
+        pts.forEach((pt) => {
+          const last = stops[stops.length - 1];
+          if (last && distM(last, pt) < 40) last.to = pt.time;
+          else stops.push({ lat: pt.lat, lng: pt.lng, from: pt.time, to: pt.time });
+        });
+
+        if (pts.length > 1) {
+          L.polyline(pts.map((x) => [x.lat, x.lng]), { color: "#2563eb", weight: 4, opacity: 0.8 }).addTo(trailLayer);
+        }
+
+        stops.forEach((s, i) => {
+          const isFirst = i === 0, isLast = i === stops.length - 1;
+          const color = isLast ? "#dc2626" : isFirst ? "#16a34a" : "#2563eb";
+          const label = (i + 1) + ". " + s.from + (s.to !== s.from ? " - " + s.to : "") + (isLast ? " (Current)" : "");
+          L.circleMarker([s.lat, s.lng], { radius: isFirst || isLast ? 9 : 6, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 })
+            .bindTooltip(label).addTo(trailLayer);
+        });
+
+        const cur = pts[pts.length - 1];
+        trailBox.innerHTML =
+          '<div class="trail-box">' +
+            '<div class="trail-head">🛣️ ' + esc(name) + " — " + esc(day) + esc(note) + " (" + pts.length + " points)</div>" +
+            '<div class="stop latest"><b>Current / Latest: ' + esc(cur.time || "-") + '</b><br>' +
+              cur.lat.toFixed(6) + ", " + cur.lng.toFixed(6) +
+              ' <a class="emp-link" target="_blank" href="https://www.google.com/maps?q=' + cur.lat + "," + cur.lng + '">Maps ↗</a></div>' +
+            stops.map((s, i) =>
+              '<div class="stop' + (i === stops.length - 1 ? " latest" : "") + '"><b>' + (i + 1) + ". " + esc(s.from) + (s.to !== s.from ? " → " + esc(s.to) : "") + "</b><br>" +
+              s.lat.toFixed(6) + ", " + s.lng.toFixed(6) +
+              ' <a class="emp-link" target="_blank" href="https://www.google.com/maps?q=' + s.lat + "," + s.lng + '">Maps ↗</a></div>'
+            ).join("") +
+          '</div>';
+
+        const mk = markers.get(name);
+        if (mk && !quiet) mk.openPopup();
+
+        if (!quiet) {
+          map.fitBounds(pts.map((x) => [x.lat, x.lng]), { padding: [40, 40], maxZoom: 17 });
+        }
+      } catch (err) {
+        trailBox.innerHTML = '<div class="emp-meta" style="color:red;">Route error: ' + esc(err.message) + "</div>";
+      }
+    }
+
+    setInterval(() => { if (trailName) showTrail(trailName, true); }, AUTO_REFRESH_MS);
+
+    document.getElementById("empList").addEventListener("click", (e) => {
+      const card = e.target.closest(".emp-card");
+      if (!card) return;
+      const name = card.dataset.name;
+      const live = latestEmpMap.get(name);
+      if (live && live.date) {
+        const inp = toInputDate(live.date);
+        if (inp) trailDate.value = inp;
+      }
+      showTrail(name, false, { syncDate: true });
     });
 
-    async function startCamera() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } },
-          audio: false
-        });
-        video.srcObject = stream;
-      } catch (err) {
-        showStatus("❌ Unable to start camera. Please allow camera permission.", "red");
-      }
-    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") loadLiveMap();
+    });
 
-    async function loadFaceModels() {
-      try {
-        if (typeof faceapi === "undefined") {
-          throw new Error("faceapi not loaded");
-        }
-        await Promise.all([
-          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-        ]);
-        modelsLoaded = true;
-      } catch (e) {
-        showStatus("❌ Failed to load face models. Please check your internet connection.", "red");
-      }
-    }
-
-    // Live tracking sathi hamesha fresh GPS (no cached fallback)
-    function getFreshLocation() {
-      return new Promise((resolve, reject) => {
-        if (!navigator.geolocation) {
-          reject(new Error("GPS not available"));
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const loc = {
-              lat: pos.coords.latitude.toFixed(6),
-              lng: pos.coords.longitude.toFixed(6)
-            };
-            cachedLocation = loc;
-            resolve(loc);
-          },
-          (err) => {
-            if (err && err.code === 1) reject(new Error("Permission denied"));
-            else if (err && err.code === 2) reject(new Error("Signal unavailable"));
-            else reject(new Error("GPS timeout"));
-          },
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-        );
-      });
-    }
-
-    function getCurrentLocation() {
-      return new Promise((resolve, reject) => {
-        if (!navigator.geolocation) {
-          reject(new Error("Location (GPS) is not available on this device."));
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const loc = {
-              lat: pos.coords.latitude.toFixed(6),
-              lng: pos.coords.longitude.toFixed(6)
-            };
-            cachedLocation = loc;
-            resolve(loc);
-          },
-          (err) => {
-            if (cachedLocation) {
-              resolve(cachedLocation);
-              return;
-            }
-            if (err && err.code === 1) {
-              reject(new Error("Location permission denied. Please allow Location access."));
-            } else if (err && err.code === 2) {
-              reject(new Error("GPS / Location signal unavailable. Please turn on Location."));
-            } else {
-              reject(new Error("Location request timed out. Please select your name again."));
-            }
-          },
-          { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
-        );
-      });
-    }
-
-    async function getLiveFaceData() {
-      if (!modelsLoaded) {
-        showStatus("⏳ Models are loading, please wait 2 seconds...", "#d35400");
-        return null;
-      }
-
-      let detection = null;
-      for (let i = 0; i < 3; i++) {
-        detection = await faceapi
-          .detectSingleFace(video, tinyOpts)
-          .withFaceLandmarks()
-          .withFaceDescriptor();
-        if (detection) break;
-        await new Promise((r) => setTimeout(r, 150));
-      }
-
-      if (!detection) {
-        showStatus("⚠️ Face not clearly visible! Look straight ahead and select your name again.", "red");
-        return null;
-      }
-
-      const canvas = document.createElement("canvas");
-      canvas.width = 200;
-      canvas.height = 150;
-      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-
-      return {
-        descriptor: Array.from(detection.descriptor),
-        image: canvas.toDataURL("image/jpeg", 0.4)
-      };
-    }
-
-    function getFaceDistance(desc1, desc2) {
-      let sum = 0;
-      for (let i = 0; i < desc1.length; i++) {
-        sum += Math.pow(desc1[i] - desc2[i], 2);
-      }
-      return Math.sqrt(sum);
-    }
-
-    async function detectNextTypeFromServer(name) {
-      try {
-        const res = await fetch(WEB_APP_URL + "?action=getStatus&name=" + encodeURIComponent(name));
-        const json = await res.json();
-        if (json && (json.nextType === "Clock Out" || json.hasOpenClockIn === true)) {
-          return "Clock Out";
-        }
-      } catch (_) {}
-      return "Clock In";
-    }
-
-    function onEmployeeSelected() {
-      const name = empSelect ? empSelect.value.trim() : "";
-      if (!name) {
-        showStatus("✅ Ready! Please select your name.", "green");
-        return;
-      }
-      if (isProcessing) return;
-      runInstantAttendance(name);
-    }
-
-    async function runInstantAttendance(name) {
-      if (isProcessing) return;
-      isProcessing = true;
-      showStatus("Verifying '" + name + "'...", "#2980b9");
-
-      try {
-        if (!WEB_APP_URL) {
-          showStatus("❌ Please add the Apps Script /exec URL in the code.", "red");
-          return;
-        }
-
-        const [loc, liveData, resolvedType, faceRes] = await Promise.all([
-          getCurrentLocation(),
-          getLiveFaceData(),
-          detectNextTypeFromServer(name),
-          fetch(WEB_APP_URL + "?action=getFace&name=" + encodeURIComponent(name))
-        ]);
-
-        if (!liveData) return;
-
-        const payloadBase = {
-          name: name,
-          type: resolvedType,
-          image: liveData.image,
-          lat: loc.lat,
-          lng: loc.lng,
-          uniformStatus: "N"
-        };
-
-        const faceJson = await faceRes.json();
-
-        if (!faceJson.exists) {
-          await fetch(WEB_APP_URL, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "saveFaceAndAttendance",
-              descriptor: liveData.descriptor,
-              ...payloadBase
-            })
-          });
-          if (resolvedType === "Clock In") {
-            startLiveTracking(name);
-          } else {
-            stopLiveTracking();
-          }
-          showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful!", "green");
-          return;
-        }
-
-        const savedDescriptor = JSON.parse(faceJson.descriptor);
-        const distance = getFaceDistance(savedDescriptor, liveData.descriptor);
-
-        if (distance > MATCH_LIMIT) {
-          showStatus("❌ Face does not match '" + name + "'!", "red");
-          return;
-        }
-
-        await fetch(WEB_APP_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "markAttendance",
-            ...payloadBase
-          })
-        });
-
-        if (resolvedType === "Clock In") {
-          startLiveTracking(name);
-        } else {
-          stopLiveTracking();
-        }
-        showStatus("✅ " + name + " — " + resolvedType + " successful!", "green");
-      } catch (error) {
-        showStatus("❌ " + error.message, "red");
-      } finally {
-        isProcessing = false;
-      }
-    }
+    loadLiveMap();
+    setInterval(loadLiveMap, AUTO_REFRESH_MS);
   </script>
 </body>
 </html>
