@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="mr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -23,10 +23,11 @@
     }
     .logo {
       display: block;
-      max-width: 240px;
+      max-width: 260px;
       width: 100%;
       height: auto;
       margin: 0 auto 14px;
+      object-fit: contain;
     }
     .header-title {
       margin-bottom: 14px;
@@ -34,15 +35,37 @@
       font-size: 20px;
       color: #1a365d;
     }
+    .name-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+      margin-bottom: 14px;
+    }
     select {
-      width: 100%;
-      padding: 12px;
+      flex: 1;
+      min-width: 0;
+      padding: 11px;
       font-size: 15px;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
-      margin-top: 8px;
-      margin-bottom: 16px;
       background-color: #f8fafc;
+    }
+    .btn-help {
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background-color: #f59e0b;
+      color: #1e293b;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-help:hover {
+      background-color: #d97706;
+      color: #ffffff;
     }
     .camera-wrapper {
       position: relative;
@@ -74,100 +97,71 @@
       pointer-events: none;
       display: block;
     }
-    .btn-group {
-      display: flex;
-      gap: 12px;
-      justify-content: center;
-      margin-top: 18px;
-    }
-    button {
-      flex: 1;
-      padding: 12px 16px;
-      font-size: 15px;
-      font-weight: 600;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      color: #ffffff;
-    }
-    .btn-in {
-      background-color: #16a34a;
-    }
-    .btn-out {
-      background-color: #dc2626;
-    }
     #status {
       margin-top: 16px;
       font-weight: 600;
       font-size: 14px;
       min-height: 24px;
+      word-break: break-word;
     }
   </style>
 </head>
 <body>
   <div class="card">
-    <!-- Shree Om Construction Logo -->
-    <svg class="logo" viewBox="0 0 420 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Shree Om Construction Logo">
-      <g fill="#f07830">
-        <path d="M22,26 H68 C82,26 90,34 90,45 C90,54 84,60 76,63 C86,66 93,74 93,85 C93,100 81,110 64,110 H16 V88 H60 C66,88 70,85 70,80 C70,75 66,72 58,72 H16 V54 H56 C63,54 67,51 67,46 C67,41 63,39 56,39 H16 Z" />
-        <path d="M84,68 C98,64 112,68 126,64 L144,82 L130,98 C115,87 98,86 82,84 Z" />
-        <path d="M92,42 C104,54 126,54 138,42 L152,55 C132,74 98,74 78,55 Z" />
-        <polygon points="115,10 131,26 115,42 99,26" />
-      </g>
-      <text x="172" y="54" fill="#822422" font-family="Impact, 'Arial Black', sans-serif" font-size="38" letter-spacing="1">SHREE OM</text>
-      <text x="172" y="100" fill="#822422" font-family="Impact, 'Arial Black', sans-serif" font-size="38" letter-spacing="0.5">CONSTRUCTION</text>
-    </svg>
+    <img src="https://lh3.googleusercontent.com/d/1ol3Nw0KMQFcyMzdU6TGfS9OpNooxtDBg" alt="Shree Om Construction Logo" class="logo" />
 
-    <div class="header-title">अटेंडन्स सिस्टीम</div>
+    <div class="header-title">Attendance System</div>
 
-    <label for="employeeName"><strong>कर्मचाऱ्याचे नाव निवडा:</strong></label>
-    <select id="employeeName">
-      <option value="">-- नाव निवडा --</option>
-      <option value="Ammer Sayyed">Ammer Sayyed</option>
-      <option value="Ankita Nipane">Ankita Nipane</option>
-      <option value="Arun kharat">Arun kharat</option>
-      <option value="Bhagyashri Velhal">Bhagyashri Velhal</option>
-      <option value="Bhumika Surve">Bhumika Surve</option>
-      <option value="Gayatri Salunke">Gayatri Salunke</option>
-      <option value="Pranav Adagale">Pranav Adagale</option>
-      <option value="Purushottam Musmade">Purushottam Musmade</option>
-      <option value="Ravi Janwade">Ravi Janwade</option>
-      <option value="Sayali Wayal">Sayali Wayal</option>
-      <option value="Sayyed Faiyaz">Sayyed Faiyaz</option>
-      <option value="Shahebaz Khan">Shahebaz Khan</option>
-      <option value="Shahidafridi Pinitod">Shahidafridi Pinitod</option>
-      <option value="Snehal Vanage">Snehal Vanage</option>
-      <option value="Tanay Jadhav">Tanay Jadhav</option>
-      <option value="Toufik  Sayyad">Toufik  Sayyad</option>
-      <option value="Vikas Dolse">Vikas Dolse</option>
-      <option value="Vikas Hiranwale">Vikas Hiranwale</option>
-    </select>
+    <label for="employeeName"><strong>Select Employee Name:</strong></label>
+    <div class="name-row">
+      <select id="employeeName" onchange="onEmployeeSelected()">
+        <option value="">-- Select Name --</option>
+        <option value="Ammer Sayyed">Ammer Sayyed</option>
+        <option value="Ankita Nipane">Ankita Nipane</option>
+        <option value="Arun kharat">Arun kharat</option>
+        <option value="Bhagyashri Velhal">Bhagyashri Velhal</option>
+        <option value="Bhumika Surve">Bhumika Surve</option>
+        <option value="Gayatri Salunke">Gayatri Salunke</option>
+        <option value="Pranav Adagale">Pranav Adagale</option>
+        <option value="Purushottam Musmade">Purushottam Musmade</option>
+        <option value="Ravi Janwade">Ravi Janwade</option>
+        <option value="Sayali Wayal">Sayali Wayal</option>
+        <option value="Sayyed Faiyaz">Sayyed Faiyaz</option>
+        <option value="Shahebaz Khan">Shahebaz Khan</option>
+        <option value="Shahidafridi Pinitod">Shahidafridi Pinitod</option>
+        <option value="Snehal Vanage">Snehal Vanage</option>
+        <option value="Tanay Jadhav">Tanay Jadhav</option>
+        <option value="Toufik  Sayyad">Toufik  Sayyad</option>
+        <option value="Vikas Dolse">Vikas Dolse</option>
+        <option value="Vikas Hiranwale">Vikas Hiranwale</option>
+      </select>
+      <button type="button" class="btn-help" onclick="sendHelpMail()">Help</button>
+    </div>
 
     <div class="camera-wrapper">
       <video id="video" autoplay playsinline muted></video>
       <canvas id="guideOverlay" width="360" height="260"></canvas>
     </div>
 
-    <div class="btn-group">
-      <button type="button" class="btn-in" onclick="submitAttendance('Clock In')">Clock In</button>
-      <button type="button" class="btn-out" onclick="submitAttendance('Clock Out')">Clock Out</button>
-    </div>
-
-    <div id="status">सिस्टीम सुरू होत आहे...</div>
+    <div id="status">Starting system...</div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwboAbOANEQSWNanlkboIWSOtRBFYQDqKIDmVKyJgw5hSBgF9Po-uFVMSzUls9TNpu0/exec";
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw-jIXV6DTkVh_6VcxVjz6X7BhM13B79_OPPA0NmRarBSMRt_rlQk2b8V9kEFiOIUeI/exec";
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
+    const ADMIN_EMAIL = "misexce.shreeomconstruction@gmail.com";
     const MATCH_LIMIT = 0.50;
 
     let modelsLoaded = false;
+    let isProcessing = false;
+    let cachedLocation = null;
 
     const empSelect = document.getElementById("employeeName");
     const video = document.getElementById("video");
     const statusBox = document.getElementById("status");
     const guideCanvas = document.getElementById("guideOverlay");
+    const tinyOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
 
     function drawFaceGuide(color) {
       if (!guideCanvas) return;
@@ -182,22 +176,15 @@
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
-      // Natural head + neck + shoulders guide outline
       ctx.beginPath();
-      // Top of head
       ctx.moveTo(w * 0.50, h * 0.11);
-      // Left temple -> cheek -> jaw
       ctx.bezierCurveTo(w * 0.38, h * 0.11, w * 0.35, h * 0.22, w * 0.35, h * 0.35);
       ctx.bezierCurveTo(w * 0.35, h * 0.48, w * 0.41, h * 0.56, w * 0.45, h * 0.60);
-      // Left neck -> smooth shoulder slope
       ctx.lineTo(w * 0.45, h * 0.66);
       ctx.bezierCurveTo(w * 0.26, h * 0.70, w * 0.15, h * 0.80, w * 0.12, h * 0.96);
-      // Bottom across chest
       ctx.lineTo(w * 0.88, h * 0.96);
-      // Right shoulder -> right neck
       ctx.bezierCurveTo(w * 0.85, h * 0.80, w * 0.74, h * 0.70, w * 0.55, h * 0.66);
       ctx.lineTo(w * 0.55, h * 0.60);
-      // Right jaw -> cheek -> temple -> top
       ctx.bezierCurveTo(w * 0.59, h * 0.56, w * 0.65, h * 0.48, w * 0.65, h * 0.35);
       ctx.bezierCurveTo(w * 0.65, h * 0.22, w * 0.62, h * 0.11, w * 0.50, h * 0.11);
       ctx.closePath();
@@ -210,24 +197,79 @@
       statusBox.style.color = color || "#2c3e50";
     }
 
+    async function sendHelpMail() {
+      const selectedEmployee = empSelect.value.trim();
+      if (!selectedEmployee) {
+        showStatus("⚠️ Please select an employee name first and then click Help.", "red");
+        return;
+      }
+
+      showStatus("📩 Sending Profile Reset Approval email for '" + selectedEmployee + "'...", "#d97706");
+
+      try {
+        await fetch(WEB_APP_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "requestEmployeeResetHelp",
+            requestType: "Profile Image Reset",
+            employeeName: selectedEmployee,
+            adminEmail: ADMIN_EMAIL,
+            requestedAt: new Date().toLocaleString("en-IN")
+          })
+        });
+        showStatus("✅ Approval email for '" + selectedEmployee + "' sent to (" + ADMIN_EMAIL + ").", "green");
+      } catch (err) {
+        showStatus("❌ Failed to send Help email: " + err.message, "red");
+      }
+    }
+
+    function warmUpLocation() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          cachedLocation = {
+            lat: pos.coords.latitude.toFixed(6),
+            lng: pos.coords.longitude.toFixed(6)
+          };
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+      );
+    }
+
     window.addEventListener("load", async function () {
       drawFaceGuide("#4ade80");
-      showStatus("कॅमेरा सुरू होत आहे...", "#d35400");
-      await startCamera();
+      showStatus("Starting camera and face models...", "#d35400");
+      warmUpLocation();
+      await Promise.all([startCamera(), loadFaceModels()]);
 
-      showStatus("फेस मॉडेल्स लोड होत आहेत...", "#d35400");
-      await loadFaceModels();
+      if (!modelsLoaded) return;
+
+      const params = new URLSearchParams(window.location.search);
+      const urlEmp = (params.get("emp") || "").trim();
+      if (urlEmp) {
+        const matchOption = Array.from(empSelect.options).find(
+          (opt) => opt.value.toLowerCase() === urlEmp.toLowerCase()
+        );
+        if (matchOption) {
+          empSelect.value = matchOption.value;
+          runInstantAttendance(matchOption.value);
+          return;
+        }
+      }
+
+      showStatus("✅ Ready! Select your name.", "green");
     });
 
     async function startCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user" },
+          video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } },
           audio: false
         });
         video.srcObject = stream;
       } catch (err) {
-        showStatus("❌ कॅमेरा सुरू होऊ शकला नाही. कृपया कॅमेरा परवानगी (Allow) द्या.", "red");
+        showStatus("❌ Unable to start camera. Please allow camera permission.", "red");
       }
     }
 
@@ -242,54 +284,71 @@
           faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
         ]);
         modelsLoaded = true;
-        showStatus("✅ तयार आहे! तुमचे नाव निवडा.", "green");
       } catch (e) {
-        showStatus("❌ फेस मॉडेल लोड झाले नाही. इंटरनेट तपासा.", "red");
+        showStatus("❌ Failed to load face models. Please check your internet connection.", "red");
       }
     }
 
     function getCurrentLocation() {
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
+        if (cachedLocation) {
+          resolve(cachedLocation);
+        }
         if (!navigator.geolocation) {
-          resolve({ lat: "", lng: "" });
+          if (!cachedLocation) reject(new Error("Location (GPS) is not available on this device."));
           return;
         }
         navigator.geolocation.getCurrentPosition(
           (pos) => {
-            resolve({
+            const loc = {
               lat: pos.coords.latitude.toFixed(6),
               lng: pos.coords.longitude.toFixed(6)
-            });
+            };
+            cachedLocation = loc;
+            if (!cachedLocation) resolve(loc);
           },
-          () => {
-            resolve({ lat: "", lng: "" });
+          (err) => {
+            if (cachedLocation) return;
+            if (err && err.code === 1) {
+              reject(new Error("Location permission denied. Please allow Location access."));
+            } else if (err && err.code === 2) {
+              reject(new Error("GPS / Location signal unavailable. Please turn on Location."));
+            } else {
+              reject(new Error("Location request timed out. Please select your name again."));
+            }
           },
-          { enableHighAccuracy: true, timeout: 7000, maximumAge: 0 }
+          { enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 }
         );
       });
     }
 
     async function getLiveFaceData() {
       if (!modelsLoaded) {
-        showStatus("⏳ मॉडेल अजून लोड होत आहे, २ सेकंद थांबा...", "#d35400");
+        showStatus("⏳ Models are loading, please wait 2 seconds...", "#d35400");
         return null;
       }
 
-      const detection = await faceapi
-        .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
-        .withFaceLandmarks()
-        .withFaceDescriptor();
+      let detection = null;
+      for (let i = 0; i < 3; i++) {
+        detection = await faceapi
+          .detectSingleFace(video, tinyOpts)
+          .withFaceLandmarks()
+          .withFaceDescriptor();
+        if (detection) break;
+        await new Promise((r) => setTimeout(r, 150));
+      }
 
       if (!detection) {
-        showStatus("⚠️ चेहरा स्पष्ट दिसत नाही! कॅमेऱ्यासमोर सरळ आणि उजेडात उभे राहा.", "red");
+        showStatus("⚠️ Face not clearly visible! Look straight ahead and select your name again.", "red");
         return null;
       }
 
       const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth || 320;
-      canvas.height = video.videoHeight || 240;
+      canvas.width = 200;
+      canvas.height = 150;
       canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-      const imageBase64 = canvas.toDataURL("image/jpeg", 0.7);
+
+      const imageBase64 = canvas.toDataURL("image/jpeg", 0.4);
 
       return {
         descriptor: Array.from(detection.descriptor),
@@ -305,44 +364,67 @@
       return Math.sqrt(sum);
     }
 
-    async function submitAttendance(type) {
+    async function detectNextTypeFromServer(name) {
+      try {
+        const res = await fetch(WEB_APP_URL + "?action=getStatus&name=" + encodeURIComponent(name));
+        const json = await res.json();
+        if (json && (json.nextType === "Clock Out" || json.hasOpenClockIn === true)) {
+          return "Clock Out";
+        }
+      } catch (_) {}
+      return "Clock In";
+    }
+
+    function onEmployeeSelected() {
       const name = empSelect ? empSelect.value.trim() : "";
       if (!name) {
-        showStatus("⚠️ कृपया आधी तुमचे नाव निवडा!", "red");
+        showStatus("✅ Ready! Please select your name.", "green");
         return;
       }
+      if (isProcessing) return;
+      runInstantAttendance(name);
+    }
 
-      if (!WEB_APP_URL) {
-        showStatus("❌ कृपया कोडमध्ये Apps Script ची /exec लिंक टाका.", "red");
-        return;
-      }
-
-      showStatus("🔍 चेहरा आणि लोकेशन तपासले जात आहे...", "#2980b9");
-
-      const liveData = await getLiveFaceData();
-      if (!liveData) return;
-
-      const loc = await getCurrentLocation();
+    async function runInstantAttendance(name) {
+      if (isProcessing) return;
+      isProcessing = true;
+      showStatus("⚡ Verifying '" + name + "'...", "#2980b9");
 
       try {
-        const faceRes = await fetch(WEB_APP_URL + "?action=getFace&name=" + encodeURIComponent(name));
+        if (!WEB_APP_URL) {
+          showStatus("❌ Please add the Apps Script /exec URL in the code.", "red");
+          return;
+        }
+
+        const [loc, liveData, resolvedType, faceRes] = await Promise.all([
+          getCurrentLocation(),
+          getLiveFaceData(),
+          detectNextTypeFromServer(name),
+          fetch(WEB_APP_URL + "?action=getFace&name=" + encodeURIComponent(name))
+        ]);
+
+        if (!liveData) return;
+
+        const payloadBase = {
+          name: name,
+          type: resolvedType,
+          image: liveData.image,
+          lat: loc.lat,
+          lng: loc.lng
+        };
+
         const faceJson = await faceRes.json();
 
         if (!faceJson.exists) {
-          showStatus("🆕 तुमची पहिलीच वेळ आहे. चेहरा नोंदवला जात आहे...", "#8e44ad");
           await fetch(WEB_APP_URL, {
             method: "POST",
             body: JSON.stringify({
               action: "saveFaceAndAttendance",
-              name: name,
-              type: type,
               descriptor: liveData.descriptor,
-              image: liveData.image,
-              lat: loc.lat,
-              lng: loc.lng
+              ...payloadBase
             })
           });
-          showStatus("✅ " + name + ", तुमचा चेहरा सेव्ह झाला आणि " + type + " नोंदवले गेले!", "green");
+          showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful!", "green");
           return;
         }
 
@@ -350,25 +432,22 @@
         const distance = getFaceDistance(savedDescriptor, liveData.descriptor);
 
         if (distance > MATCH_LIMIT) {
-          showStatus("❌ लॉगिन होऊ शकत नाही! तुमचा चेहरा \"" + name + "\" या नावाशी जुळत नाही.", "red");
+          showStatus("❌ Face does not match '" + name + "'!", "red");
           return;
         }
 
-        showStatus("✅ चेहरा जुळला! अटेंडन्स सेव्ह होत आहे...", "green");
         await fetch(WEB_APP_URL, {
           method: "POST",
           body: JSON.stringify({
             action: "markAttendance",
-            name: name,
-            type: type,
-            image: liveData.image,
-            lat: loc.lat,
-            lng: loc.lng
+            ...payloadBase
           })
         });
-        showStatus("✅ " + name + ", तुमचे " + type + " यशस्वीरित्या नोंदवले गेले!", "green");
+        showStatus("✅ " + name + " — " + resolvedType + " successful!", "green");
       } catch (error) {
-        showStatus("❌ सर्व्हरशी संपर्क तुटला: " + error.message, "red");
+        showStatus("❌ " + error.message, "red");
+      } finally {
+        isProcessing = false;
       }
     }
   </script>
