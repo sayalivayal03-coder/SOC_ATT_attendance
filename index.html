@@ -161,6 +161,14 @@
     let isProcessing = false;
     let cachedLocation = null;
 
+    // Body guide animation state
+    let guideAnimFrame = null;
+    let guideHideTimer = null;
+    let guideProgress = 1;
+    let guideColor = "#4ade80";
+    let guideVisible = true;
+    let bodyOutlinePoints = null;
+
     const empSelect = document.getElementById("employeeName");
     const video = document.getElementById("video");
     const statusBox = document.getElementById("status");
@@ -176,7 +184,7 @@
     }
 
     function isUniformDayToday() {
-      const day = new Date().getDay(); // 0=Sun, 1=Mon, ..., 4=Thu, ..., 6=Sat
+      const day = new Date().getDay();
       return UNIFORM_DAYS.includes(day);
     }
 
@@ -189,7 +197,6 @@
       const ctx = c.getContext("2d");
       ctx.drawImage(video, 0, 0, c.width, c.height);
 
-      // खांद्यापासून खालचा पूर्ण भाग (x: 15% ते 85%, y: 55% ते 98%) तपासणे
       const startX = Math.floor(c.width * 0.15);
       const startY = Math.floor(c.height * 0.55);
       const w = Math.floor(c.width * 0.70);
@@ -211,7 +218,6 @@
           darkShirtPixels++;
         }
 
-        // ऑरेंज लोगोचा रंग तपासणे
         if (r > 140 && g > 40 && g < 155 && b < 85 && (r - b) > 75) {
           orangeLogoPixels++;
         }
@@ -234,33 +240,114 @@
         : { flag: "N", label: "No" };
     }
 
-    function drawFaceGuide(color) {
+    function getBodyOutlinePoints(w, h) {
+      const pts = [];
+      const segments = [
+        [0.50, 0.11, 0.38, 0.11, 0.35, 0.22, 0.35, 0.35],
+        [0.35, 0.35, 0.35, 0.48, 0.41, 0.56, 0.45, 0.60],
+        [0.45, 0.60, 0.45, 0.63, 0.45, 0.64, 0.45, 0.66],
+        [0.45, 0.66, 0.26, 0.70, 0.15, 0.80, 0.12, 0.96],
+        [0.12, 0.96, 0.38, 0.96, 0.62, 0.96, 0.88, 0.96],
+        [0.88, 0.96, 0.85, 0.80, 0.74, 0.70, 0.55, 0.66],
+        [0.55, 0.66, 0.55, 0.64, 0.55, 0.63, 0.55, 0.60],
+        [0.55, 0.60, 0.59, 0.56, 0.65, 0.48, 0.65, 0.35],
+        [0.65, 0.35, 0.65, 0.22, 0.62, 0.11, 0.50, 0.11]
+      ];
+
+      const steps = 28;
+      segments.forEach(([x0, y0, cx1, cy1, cx2, cy2, x1, y1], segIdx) => {
+        for (let i = 0; i <= steps; i++) {
+          if (segIdx > 0 && i === 0) continue;
+          const t = i / steps;
+          const mt = 1 - t;
+          const x = (mt * mt * mt * x0 + 3 * mt * mt * t * cx1 + 3 * mt * t * t * cx2 + t * t * t * x1) * w;
+          const y = (mt * mt * mt * y0 + 3 * mt * mt * t * cy1 + 3 * mt * t * t * cy2 + t * t * t * y1) * h;
+          pts.push([x, y]);
+        }
+      });
+      return pts;
+    }
+
+    function drawFaceGuide(color, progress = 1) {
       if (!guideCanvas) return;
       const ctx = guideCanvas.getContext("2d");
       const w = guideCanvas.width;
       const h = guideCanvas.height;
 
       ctx.clearRect(0, 0, w, h);
+      if (!guideVisible || progress <= 0) return;
+
+      if (!bodyOutlinePoints) {
+        bodyOutlinePoints = getBodyOutlinePoints(w, h);
+      }
+
+      const clamped = Math.max(0, Math.min(1, progress));
+      const count = Math.max(2, Math.floor(bodyOutlinePoints.length * clamped));
+
       ctx.save();
       ctx.strokeStyle = color || "#4ade80";
       ctx.lineWidth = 4.5;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
+      ctx.setLineDash([]);
+      ctx.lineDashOffset = 0;
 
       ctx.beginPath();
-      ctx.moveTo(w * 0.50, h * 0.11);
-      ctx.bezierCurveTo(w * 0.38, h * 0.11, w * 0.35, h * 0.22, w * 0.35, h * 0.35);
-      ctx.bezierCurveTo(w * 0.35, h * 0.48, w * 0.41, h * 0.56, w * 0.45, h * 0.60);
-      ctx.lineTo(w * 0.45, h * 0.66);
-      ctx.bezierCurveTo(w * 0.26, h * 0.70, w * 0.15, h * 0.80, w * 0.12, h * 0.96);
-      ctx.lineTo(w * 0.88, h * 0.96);
-      ctx.bezierCurveTo(w * 0.85, h * 0.80, w * 0.74, h * 0.70, w * 0.55, h * 0.66);
-      ctx.lineTo(w * 0.55, h * 0.60);
-      ctx.bezierCurveTo(w * 0.59, h * 0.56, w * 0.65, h * 0.48, w * 0.65, h * 0.35);
-      ctx.bezierCurveTo(w * 0.65, h * 0.22, w * 0.62, h * 0.11, w * 0.50, h * 0.11);
-      ctx.closePath();
+      ctx.moveTo(bodyOutlinePoints[0][0], bodyOutlinePoints[0][1]);
+      for (let i = 1; i < count; i++) {
+        ctx.lineTo(bodyOutlinePoints[i][0], bodyOutlinePoints[i][1]);
+      }
+      if (clamped >= 0.999) {
+        ctx.closePath();
+      }
       ctx.stroke();
       ctx.restore();
+    }
+
+    function startBodyGuideAnimation(color = "#22c55e", durationMs = 1400) {
+      cancelAnimationFrame(guideAnimFrame);
+      clearTimeout(guideHideTimer);
+
+      guideVisible = true;
+      guideColor = color;
+      guideProgress = 0;
+
+      const startTime = performance.now();
+      function step(now) {
+        const elapsed = now - startTime;
+        guideProgress = Math.min(1, elapsed / durationMs);
+        drawFaceGuide(guideColor, guideProgress);
+        if (guideProgress < 1) {
+          guideAnimFrame = requestAnimationFrame(step);
+        }
+      }
+      guideAnimFrame = requestAnimationFrame(step);
+    }
+
+    function finishBodyGuideAnimation(color = "#22c55e", hideAfterMs = 700) {
+      cancelAnimationFrame(guideAnimFrame);
+      clearTimeout(guideHideTimer);
+
+      guideVisible = true;
+      guideColor = color;
+      guideProgress = 1;
+      drawFaceGuide(guideColor, 1);
+
+      guideHideTimer = setTimeout(() => {
+        guideVisible = false;
+        guideProgress = 0;
+        drawFaceGuide(guideColor, 0);
+      }, hideAfterMs);
+    }
+
+    function resetBodyGuide(color = "#4ade80", showOutline = true) {
+      cancelAnimationFrame(guideAnimFrame);
+      clearTimeout(guideHideTimer);
+
+      guideColor = color;
+      guideVisible = showOutline;
+      guideProgress = showOutline ? 1 : 0;
+      drawFaceGuide(guideColor, guideProgress);
     }
 
     function showStatus(msg, color) {
@@ -309,7 +396,7 @@
     }
 
     window.addEventListener("load", async function () {
-      drawFaceGuide("#4ade80");
+      resetBodyGuide("#4ade80", true);
       showStatus("Starting camera and face models...", "#d35400");
       warmUpLocation();
       await Promise.all([startCamera(), loadFaceModels()]);
@@ -340,6 +427,7 @@
         });
         video.srcObject = stream;
       } catch (err) {
+        resetBodyGuide("#ef4444", true);
         showStatus("❌ Unable to start camera. Please allow camera permission.", "red");
       }
     }
@@ -356,6 +444,7 @@
         ]);
         modelsLoaded = true;
       } catch (e) {
+        resetBodyGuide("#ef4444", true);
         showStatus("❌ Failed to load face models. Please check your internet connection.", "red");
       }
     }
@@ -410,6 +499,7 @@
       }
 
       if (!detection) {
+        resetBodyGuide("#ef4444", true);
         showStatus("⚠️ Face not clearly visible! Look straight ahead and select your name again.", "red");
         return null;
       }
@@ -449,6 +539,7 @@
     function onEmployeeSelected() {
       const name = empSelect ? empSelect.value.trim() : "";
       if (!name) {
+        resetBodyGuide("#4ade80", true);
         showStatus("✅ Ready! Please select your name.", "green");
         return;
       }
@@ -459,10 +550,13 @@
     async function runInstantAttendance(name) {
       if (isProcessing) return;
       isProcessing = true;
+
+      startBodyGuideAnimation("#22c55e", 1400);
       showStatus("⚡ Verifying '" + name + "'...", "#2980b9");
 
       try {
         if (!WEB_APP_URL) {
+          resetBodyGuide("#ef4444", true);
           showStatus("❌ Please add the Apps Script /exec URL in the code.", "red");
           return;
         }
@@ -499,6 +593,13 @@
             })
           });
           syncTrackingState(name, resolvedType);
+
+          if (resolvedType === "Clock Out") {
+            resetBodyGuide("#4ade80", false);
+          } else {
+            finishBodyGuideAnimation("#22c55e", 700);
+          }
+
           showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
           return;
         }
@@ -507,6 +608,7 @@
         const distance = getFaceDistance(savedDescriptor, liveData.descriptor);
 
         if (distance > MATCH_LIMIT) {
+          resetBodyGuide("#ef4444", true);
           showStatus("❌ Face does not match '" + name + "'!", "red");
           return;
         }
@@ -519,8 +621,16 @@
           })
         });
         syncTrackingState(name, resolvedType);
+
+        if (resolvedType === "Clock Out") {
+          resetBodyGuide("#4ade80", false);
+        } else {
+          finishBodyGuideAnimation("#22c55e", 700);
+        }
+
         showStatus("✅ " + name + " — " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
       } catch (error) {
+        resetBodyGuide("#ef4444", true);
         showStatus("❌ " + error.message, "red");
       } finally {
         isProcessing = false;
