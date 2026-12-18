@@ -14,9 +14,9 @@
     .sel,.btn{padding:7px 11px;border-radius:8px;font-size:12px;font-weight:700;border:none}
     .sel{background:#fff;color:#0f172a}
     .btn{cursor:pointer;background:#f59e0b;color:#0f172a}
-    .btn-start{background:#16a34a;color:#fff}
-    .btn-stop{background:#dc2626;color:#fff}
     .badge{background:#0284c7;color:#fff;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700}
+    .badge.on{background:#16a34a}
+    .badge.off{background:#64748b}
     .wrap{max-width:1360px;margin:12px auto;padding:0 12px}
     .grid{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
     .card{background:#fff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden}
@@ -33,15 +33,13 @@
   <div class="topbar">
     <h1>After-Login GPS Route Tracker</h1>
     <div class="row">
-      <span id="badge" class="badge">Tracker: OFF</span>
+      <span id="badge" class="badge off">Tracker: OFF</span>
       <select id="empSel" class="sel"></select>
-      <button type="button" class="btn btn-start" id="btnStart">Start Tracker</button>
-      <button type="button" class="btn btn-stop" id="btnStop">Stop Tracker</button>
       <input type="date" id="dateSel" class="sel" />
       <button type="button" class="btn" id="btnRoute">Show Route</button>
     </div>
   </div>
-  <div id="status" class="status">Employee select karun Start Tracker dab (ki ?user=Name link vapar).</div>
+  <div id="status" class="status">Employee login varchya sync chi vat pahat ahe...</div>
   <div class="wrap">
     <div class="grid">
       <div class="card"><div id="map"></div></div>
@@ -53,13 +51,14 @@
   <script>
     var WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzotsfQ3zTn31MIXFYQwb1kDFsKWVVT-aFeBBrh0zWCdA5u_DbxaGLFwbx0dqOBJtjA/exec";
     var PING_MS = 30000;
-    var KEY = "soc_tracker_emp";
+    var ACTIVE_KEY = "soc_tracking_active";
+    var USER_KEY = "soc_tracking_user";
 
     var NAMES = [
       "Ammer Sayyed","Ankita Nipane","Arun kharat","Bhagyashri Velhal","Bhumika Surve",
       "Gayatri Salunke","Pranav Adagale","Purushottam Musmade","Ravi Janwade","Sayali Wayal",
       "Sayyed Faiyaz","Shahebaz Khan","Shahidafridi Pinitod","Snehal Vanage","Tanay Jadhav",
-      "Toufik  Sayyad","Vikas Dolse","Vikas Hiranwale"
+      "Toufik Sayyad","Vikas Dolse","Vikas Hiranwale"
     ];
 
     var map = L.map("map").setView([18.5204, 73.8567], 12);
@@ -71,7 +70,10 @@
     var statusEl = document.getElementById("status");
     var badgeEl = document.getElementById("badge");
     var stopsEl = document.getElementById("stops");
+
     var timer = null;
+    var currentTrackingUser = "";
+    var lastLoadedUser = "";
 
     function esc(s){var d=document.createElement("div");d.textContent=s==null?"":String(s);return d.innerHTML;}
     function cleanTime(v){var s=String(v||"").trim();if(!s)return"-";if(/1899|GMT/i.test(s)){var m=s.match(/(\d{1,2}:\d{2}:\d{2})/);return m?m[1]:"-";}return s;}
@@ -79,77 +81,162 @@
     function distM(a,b){var R=6371000,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r,x=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)*Math.sin(dLo/2);return 2*R*Math.asin(Math.sqrt(x));}
 
     function sendPing(name){
-      if(!name||!navigator.geolocation)return;
+      if(!name || localStorage.getItem(ACTIVE_KEY) !== "1") return;
+      if(!navigator.geolocation){
+        statusEl.textContent = "Browser GPS support karat nahi.";
+        return;
+      }
       navigator.geolocation.getCurrentPosition(function(pos){
-        var lat=pos.coords.latitude,lng=pos.coords.longitude;
-        fetch(WEB_APP_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"liveTracking",name:name,lat:lat,lng:lng})})
-          .then(function(){statusEl.textContent="Live ping saved: "+name+" ("+lat.toFixed(5)+", "+lng.toFixed(5)+")";loadRoute(name,true);})
-          .catch(function(){});
-      },function(){statusEl.textContent="GPS permission allow kara.";},{enableHighAccuracy:true,timeout:9000});
+        if(localStorage.getItem(ACTIVE_KEY) !== "1") return;
+        var lat = pos.coords.latitude, lng = pos.coords.longitude;
+        fetch(WEB_APP_URL, {
+          method: "POST",
+          headers: {"Content-Type": "text/plain;charset=utf-8"},
+          body: JSON.stringify({action: "liveTracking", name: name, lat: lat, lng: lng})
+        })
+        .then(function(){
+          statusEl.textContent = "Live ping saved: " + name + " (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")";
+          loadRoute(name, true);
+        })
+        .catch(function(){
+          statusEl.textContent = "Live ping send hot nahiye (network check kara).";
+        });
+      }, function(){
+        statusEl.textContent = "GPS permission allow kara.";
+      }, {enableHighAccuracy: true, timeout: 9000});
     }
 
     function startTrack(name){
-      if(!name)return;
-      sessionStorage.setItem(KEY,name);
-      empSel.value=name;
-      badgeEl.textContent="Tracker: "+name;
-      if(timer)clearInterval(timer);
-      sendPing(name);
-      timer=setInterval(function(){sendPing(name);},PING_MS);
+      if(!name) return;
+      empSel.value = name;
+      badgeEl.textContent = "Tracker: ON (" + name + ")";
+      badgeEl.className = "badge on";
+
+      if(currentTrackingUser !== name || !timer){
+        if(timer) clearInterval(timer);
+        currentTrackingUser = name;
+        sendPing(name);
+        timer = setInterval(function(){ sendPing(name); }, PING_MS);
+      }
     }
 
-    function stopTrack(){
-      sessionStorage.removeItem(KEY);
-      if(timer){clearInterval(timer);timer=null;}
-      badgeEl.textContent="Tracker: OFF";
-      statusEl.textContent="Tracker stopped.";
+    function stopTrack(userLabel){
+      if(timer){ clearInterval(timer); timer = null; }
+      currentTrackingUser = "";
+      badgeEl.textContent = "Tracker: OFF";
+      badgeEl.className = "badge off";
+      statusEl.textContent = userLabel ? ("Logout zalyavar tracker OFF: " + userLabel) : "Tracker OFF (Employee login chi vat).";
     }
 
-    function loadRoute(name,quiet){
-      name=name||empSel.value;
-      if(!name)return;
-      var p=(dateSel.value||"").split("-");
-      var day=p.length===3?(p[2]+"/"+p[1]+"/"+p[0]):"";
-      fetch(WEB_APP_URL+"?action=getLiveTrail&name="+encodeURIComponent(name)+"&t="+Date.now(),{cache:"no-store"})
-        .then(function(r){return r.json();})
+    function loadRoute(name, quiet){
+      name = name || empSel.value;
+      if(!name) return;
+      var p = (dateSel.value || "").split("-");
+      var day = p.length === 3 ? (p[2] + "/" + p[1] + "/" + p[0]) : "";
+
+      fetch(WEB_APP_URL + "?action=getLiveTrail&name=" + encodeURIComponent(name) + "&t=" + Date.now(), {cache: "no-store"})
+        .then(function(r){ return r.json(); })
         .then(function(data){
-          var pts=(data.points||[]).map(function(x){return{date:cleanDate(x.date),time:cleanTime(x.time),lat:Number(x.lat),lng:Number(x.lng)};})
-            .filter(function(x){return !isNaN(x.lat)&&!isNaN(x.lng);});
-          if(day){var f=pts.filter(function(x){return x.date===day;});if(f.length)pts=f;}
+          var pts = (data.points || []).map(function(x){
+            return {date: cleanDate(x.date), time: cleanTime(x.time), lat: Number(x.lat), lng: Number(x.lng)};
+          }).filter(function(x){ return !isNaN(x.lat) && !isNaN(x.lng); });
+
+          if(day){
+            pts = pts.filter(function(x){ return x.date === day; });
+          }
+
           layer.clearLayers();
-          if(!pts.length){stopsEl.innerHTML="Data nahi.";return;}
-          var latlngs=pts.map(function(x){return[x.lat,x.lng];});
-          if(latlngs.length>1)L.polyline(latlngs,{color:"#2563eb",weight:5}).addTo(layer);
-          var stops=[];
-          pts.forEach(function(pt){var l=stops[stops.length-1];if(l&&distM(l,pt)<40){l.to=pt.time;}else stops.push({lat:pt.lat,lng:pt.lng,from:pt.time,to:pt.time});});
-          stops.forEach(function(s,i){
-            var isStart=i===0,isEnd=i===stops.length-1;
-            var color=isEnd?"#dc2626":(isStart?"#16a34a":"#2563eb");
-            var tag=isStart?"Login":(isEnd?"Logout/Latest":"Stop "+(i+1));
-            L.circleMarker([s.lat,s.lng],{radius:(isStart||isEnd)?10:7,color:"#fff",weight:2,fillColor:color,fillOpacity:1})
-              .bindPopup("<b>"+esc(tag)+"</b><br>"+esc(s.from)+(s.to!==s.from?" - "+esc(s.to):"")).addTo(layer);
+          if(!pts.length){
+            stopsEl.innerHTML = day ? (day + " sathi data nahi.") : "Data nahi.";
+            return;
+          }
+
+          var latlngs = pts.map(function(x){ return [x.lat, x.lng]; });
+          if(latlngs.length > 1) L.polyline(latlngs, {color: "#2563eb", weight: 5}).addTo(layer);
+
+          var stops = [];
+          pts.forEach(function(pt){
+            var l = stops[stops.length - 1];
+            if(l && distM(l, pt) < 40){ l.to = pt.time; }
+            else stops.push({lat: pt.lat, lng: pt.lng, from: pt.time, to: pt.time});
           });
-          stopsEl.innerHTML=stops.map(function(s,i){
-            var cls=i===stops.length-1?"end":(i===0?"start":"");
-            var tag=i===0?" [Login]":(i===stops.length-1?" [Logout/Latest]":"");
-            return '<div class="stop '+cls+'"><b>'+(i+1)+". "+esc(s.from)+(s.to!==s.from?" → "+esc(s.to):"")+esc(tag)+'</b><br>'+s.lat.toFixed(6)+", "+s.lng.toFixed(6)+' <a target="_blank" href="https://www.google.com/maps?q='+s.lat+","+s.lng+'">Maps</a></div>';
+
+          stops.forEach(function(s, i){
+            var isStart = i === 0, isEnd = i === stops.length - 1;
+            var color = isEnd ? "#dc2626" : (isStart ? "#16a34a" : "#2563eb");
+            var tag = isStart ? "Login" : (isEnd ? "Logout/Latest" : "Stop " + (i + 1));
+            L.circleMarker([s.lat, s.lng], {
+              radius: (isStart || isEnd) ? 10 : 7,
+              color: "#fff", weight: 2, fillColor: color, fillOpacity: 1
+            }).bindPopup("<b>" + esc(tag) + "</b><br>" + esc(s.from) + (s.to !== s.from ? " - " + esc(s.to) : "")).addTo(layer);
+          });
+
+          stopsEl.innerHTML = stops.map(function(s, i){
+            var cls = i === stops.length - 1 ? "end" : (i === 0 ? "start" : "");
+            var tag = i === 0 ? " [Login]" : (i === stops.length - 1 ? " [Logout/Latest]" : "");
+            return '<div class="stop ' + cls + '"><b>' + (i + 1) + ". " + esc(s.from) + (s.to !== s.from ? " → " + esc(s.to) : "") + esc(tag) + '</b><br>' +
+              s.lat.toFixed(6) + ", " + s.lng.toFixed(6) + ' <a target="_blank" href="https://www.google.com/maps?q=' + s.lat + "," + s.lng + '">Maps</a></div>';
           }).join("");
-          if(!quiet)map.fitBounds(latlngs,{padding:[35,35],maxZoom:17});
+
+          if(!quiet) map.fitBounds(latlngs, {padding: [35, 35], maxZoom: 17});
+        })
+        .catch(function(){
+          stopsEl.innerHTML = "Route load karta aala nahi.";
         });
     }
 
-    empSel.innerHTML=NAMES.map(function(n){return'<option value="'+esc(n)+'">'+esc(n)+"</option>";}).join("");
-    var now=new Date();
-    dateSel.value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+    function syncFromLoginState(){
+      var active = localStorage.getItem(ACTIVE_KEY) === "1";
+      var storedUser = (localStorage.getItem(USER_KEY) || "").trim();
+      var qUser = (new URLSearchParams(location.search).get("user") || "").trim();
+      var targetUser = storedUser || qUser;
 
-    document.getElementById("btnStart").onclick=function(){startTrack(empSel.value);};
-    document.getElementById("btnStop").onclick=stopTrack;
-    document.getElementById("btnRoute").onclick=function(){loadRoute(empSel.value,false);};
+      if(targetUser && NAMES.indexOf(targetUser) !== -1){
+        empSel.value = targetUser;
+      }
 
-    var qUser=new URLSearchParams(location.search).get("user");
-    var saved=sessionStorage.getItem(KEY);
-    if(qUser){startTrack(qUser);loadRoute(qUser,false);}
-    else if(saved){startTrack(saved);loadRoute(saved,false);}
+      if(active && storedUser){
+        startTrack(storedUser);
+        if(lastLoadedUser !== storedUser){
+          lastLoadedUser = storedUser;
+          loadRoute(storedUser, false);
+        }
+      } else {
+        stopTrack(storedUser);
+        if(targetUser && lastLoadedUser !== targetUser){
+          lastLoadedUser = targetUser;
+          loadRoute(targetUser, false);
+        }
+      }
+    }
+
+    empSel.innerHTML = '<option value="">-- Employee --</option>' +
+      NAMES.map(function(n){ return '<option value="' + esc(n) + '">' + esc(n) + "</option>"; }).join("");
+
+    var now = new Date();
+    dateSel.value = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+
+    empSel.onchange = function(){
+      if(empSel.value){
+        lastLoadedUser = empSel.value;
+        loadRoute(empSel.value, false);
+      }
+    };
+    dateSel.onchange = function(){
+      if(empSel.value) loadRoute(empSel.value, false);
+    };
+    document.getElementById("btnRoute").onclick = function(){
+      loadRoute(empSel.value, false);
+    };
+
+    window.addEventListener("storage", function(e){
+      if(e.key === ACTIVE_KEY || e.key === USER_KEY){
+        syncFromLoginState();
+      }
+    });
+
+    setInterval(syncFromLoginState, 3000);
+    syncFromLoginState();
   </script>
 </body>
 </html>
