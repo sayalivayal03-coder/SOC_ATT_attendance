@@ -16,13 +16,11 @@
     .btn{border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;background:#f59e0b;color:#0f172a}
     .btn:hover{background:#d97706;color:#fff}
     .sel{padding:7px;border-radius:8px;border:none;font-size:12px;max-width:165px;background:#fff;color:#0f172a}
-
     .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:12px 14px 0}
     .kpi{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
     .kpi-label{font-size:11px;text-transform:uppercase;color:#64748b;font-weight:700}
     .kpi-val{font-size:22px;font-weight:800;color:#0f172a;margin-top:2px}
     .kpi-sub{font-size:11px;color:#475569;margin-top:2px}
-
     .container{display:grid;grid-template-columns:1fr 350px;gap:14px;padding:12px 14px 14px;height:calc(100vh - 148px)}
     #map{width:100%;height:100%;min-height:420px;border-radius:12px;border:1px solid #cbd5e1;box-shadow:0 4px 14px rgba(0,0,0,.06);z-index:1;background:#dbeafe}
     .sidebar{background:#fff;border-radius:12px;border:1px solid #cbd5e1;padding:14px;overflow-y:auto;box-shadow:0 4px 14px rgba(0,0,0,.06)}
@@ -38,21 +36,13 @@
     .emp-meta{font-size:12px;color:#475569;margin-top:4px}
     .emp-meta.stale{color:#b45309;font-weight:700}
     .emp-link{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:#16a34a;text-decoration:none}
-
     .trail-box{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #e2e8f0}
     .trail-head{font-size:13px;font-weight:700;color:#1a365d;margin-bottom:8px}
     .stop{font-size:12px;color:#334155;padding:6px 8px;border-left:4px solid #2563eb;background:#f8fafc;margin-bottom:6px;border-radius:0 6px 6px 0}
     .stop.latest{border-left-color:#dc2626;background:#fef2f2}
-    .stop b{color:#0f172a}
-
     .person-marker{display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-88%);cursor:pointer}
     .person-tag{margin-top:2px;background:#0f172a;color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.3)}
-
-    @media (max-width:900px){
-      .kpis{grid-template-columns:repeat(2,1fr)}
-      .container{grid-template-columns:1fr;height:auto}
-      #map{height:380px}
-    }
+    @media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.container{grid-template-columns:1fr;height:auto}#map{height:380px}}
   </style>
 </head>
 <body>
@@ -69,30 +59,12 @@
       <button type="button" class="btn" onclick="loadLiveMap()">Refresh Now</button>
     </div>
   </div>
-
   <div class="kpis">
-    <div class="kpi">
-      <div class="kpi-label">Roster Employees</div>
-      <div id="kpiRoster" class="kpi-val">18</div>
-      <div class="kpi-sub">Configured in map list</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">Logged In (Open)</div>
-      <div id="kpiLoggedIn" class="kpi-val">0</div>
-      <div class="kpi-sub">Clock Out pending</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">Live Ping (≤ 5 min)</div>
-      <div id="kpiLive" class="kpi-val">0</div>
-      <div class="kpi-sub">Tab open & syncing</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">Stale / Clock-In Only</div>
-      <div id="kpiStale" class="kpi-val">0</div>
-      <div class="kpi-sub">Needs check or Clock Out</div>
-    </div>
+    <div class="kpi"><div class="kpi-label">Roster Employees</div><div id="kpiRoster" class="kpi-val">18</div><div class="kpi-sub">Configured in map list</div></div>
+    <div class="kpi"><div class="kpi-label">Logged In (Open)</div><div id="kpiLoggedIn" class="kpi-val">0</div><div class="kpi-sub">Clock Out pending</div></div>
+    <div class="kpi"><div class="kpi-label">Live Ping (≤ 5 min)</div><div id="kpiLive" class="kpi-val">0</div><div class="kpi-sub">Tab open & syncing</div></div>
+    <div class="kpi"><div class="kpi-label">Stale / Clock-In Only</div><div id="kpiStale" class="kpi-val">0</div><div class="kpi-sub">Needs check or Clock Out</div></div>
   </div>
-
   <div class="container">
     <div id="map"></div>
     <div class="sidebar">
@@ -101,10 +73,9 @@
       <div id="empList">Loading live locations...</div>
     </div>
   </div>
-
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyi02JzaEL9564KXyq8kF-N8juEGc6bjuX3OF_pvPiDQuK75sdKqKjZdGQDeSC9OdZ-/exec";
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyeblCuL280tWaA9FDar75Rgzv1_u0aqQXBtEBNWnps_jQdDLbeI9tvftYn_xUEP50/exec";
     const AUTO_REFRESH_MS = 15000;
     const NAMES = [
       "Ammer Sayyed","Ankita Nipane","Arun kharat","Bhagyashri Velhal","Bhumika Surve",
@@ -115,49 +86,39 @@
     const COLORS = ["#2563eb","#16a34a","#dc2626","#9333ea","#ea580c","#0891b2","#ca8a04","#db2777"];
 
     const map = L.map("map").setView([18.5204, 73.8567], 11);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "© OpenStreetMap contributors"
-    }).addTo(map);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(map);
     setTimeout(() => map.invalidateSize(), 250);
     window.addEventListener("resize", () => map.invalidateSize());
 
     const markers = new Map();
     const latestEmpMap = new Map();
-    let firstFit = true;
-    let loading = false;
-    let trailName = "";
+    const trailLayer = L.layerGroup().addTo(map);
+    let firstFit = true, loading = false, trailName = "";
 
     function esc(s) {
-      return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
-        "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
-      }[c]));
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
+        return { "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[c];
+      });
     }
-
     function colorFor(name) {
       let h = 0;
       for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
       return COLORS[h % COLORS.length];
     }
-
     function personIcon(name, isSelected) {
       const col = colorFor(name);
       const shortName = name.split(" ")[0];
       const scale = isSelected ? "scale(1.14)" : "scale(1)";
       return L.divIcon({
         className: "",
-        html:
-          '<div class="person-marker" style="transform:translate(-50%,-88%) ' + scale + '">' +
-            '<svg viewBox="0 0 64 78" width="42" height="52" xmlns="http://www.w3.org/2000/svg">' +
-              '<circle cx="32" cy="20" r="11" fill="#fde68a" stroke="#0f172a" stroke-width="2.5"/>' +
-              '<path d="M14 70 C14 46, 22 36, 32 36 C42 36, 50 46, 50 70 Z" fill="' + col + '" stroke="#0f172a" stroke-width="2.5"/>' +
-            '</svg>' +
-            '<div class="person-tag">' + esc(shortName) + '</div>' +
-          '</div>',
+        html: '<div class="person-marker" style="transform:translate(-50%,-88%) ' + scale + '">' +
+          '<svg viewBox="0 0 64 78" width="42" height="52" xmlns="http://www.w3.org/2000/svg">' +
+          '<circle cx="32" cy="20" r="11" fill="#fde68a" stroke="#0f172a" stroke-width="2.5"/>' +
+          '<path d="M14 70 C14 46, 22 36, 32 36 C42 36, 50 46, 50 70 Z" fill="' + col + '" stroke="#0f172a" stroke-width="2.5"/>' +
+          '</svg><div class="person-tag">' + esc(shortName) + '</div></div>',
         iconSize: [0, 0]
       });
     }
-
     function computeOffsets(list) {
       const groups = new Map();
       list.forEach((emp, i) => {
@@ -178,81 +139,54 @@
       });
       return out;
     }
-
     function normDate(raw) {
       if (!raw) return "";
       const s = String(raw).trim();
       let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
-      if (m) return String(m[1]).padStart(2, "0") + "/" + String(m[2]).padStart(2, "0") + "/" + m[3];
+      if (m) return m[1].padStart(2,"0") + "/" + m[2].padStart(2,"0") + "/" + m[3];
       m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
-      if (m) return String(m[3]).padStart(2, "0") + "/" + String(m[2]).padStart(2, "0") + "/" + m[1];
+      if (m) return m[3].padStart(2,"0") + "/" + m[2].padStart(2,"0") + "/" + m[1];
       const dt = new Date(s);
       if (!isNaN(dt.getTime()) && dt.getFullYear() >= 1970) {
-        return String(dt.getDate()).padStart(2, "0") + "/" + String(dt.getMonth() + 1).padStart(2, "0") + "/" + dt.getFullYear();
+        return String(dt.getDate()).padStart(2,"0") + "/" + String(dt.getMonth()+1).padStart(2,"0") + "/" + dt.getFullYear();
       }
       return s;
     }
-
-    function toInputDate(ddmmyyyy) {
-      const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(ddmmyyyy || "");
-      return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+    function toInputDate(d) {
+      const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || "");
+      return m ? m[3] + "-" + m[2] + "-" + m[1] : "";
     }
-
-    function parseTs(dateStr, timeStr) {
-      const d = normDate(dateStr);
-      const dm = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d);
-      const tm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(timeStr || "").trim());
+    function parseTs(d, t) {
+      const nd = normDate(d);
+      const dm = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(nd);
+      const tm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(t || "").trim());
       if (!dm || !tm) return 0;
-      const ts = new Date(+dm[3], +dm[2] - 1, +dm[1], +tm[1], +tm[2], +(tm[3] || 0)).getTime();
+      const ts = new Date(+dm[3], +dm[2]-1, +dm[1], +tm[1], +tm[2], +(tm[3]||0)).getTime();
       return isNaN(ts) ? 0 : ts;
     }
-
-    function minutesAgo(dateStr, timeStr) {
-      const ts = parseTs(dateStr, timeStr);
-      if (!ts) return null;
-      return Math.max(0, Math.round((Date.now() - ts) / 60000));
+    function minutesAgo(d, t) {
+      const ts = parseTs(d, t);
+      return ts ? Math.max(0, Math.round((Date.now() - ts) / 60000)) : null;
     }
-
     function agoText(m) {
       if (m === null) return "";
       if (m < 1) return " (ata)";
       if (m < 60) return " (" + m + " min purvi)";
-      return " (" + Math.floor(m / 60) + " tas " + (m % 60) + " min purvi)";
+      return " (" + Math.floor(m/60) + " tas " + (m%60) + " min purvi)";
     }
-
-    function pingStatus(mins, normD, timeStr) {
-      const cleanTime = String(timeStr || "").trim();
-      const hasValidTime = cleanTime && !/1899|invalid/i.test(cleanTime);
-      if (mins === null) {
-        return {
-          label: "Clock-In Only", cssClass: "clockin", stale: true,
-          text: normD ? `${normD}${hasValidTime ? " " + cleanTime : ""}` : (hasValidTime ? cleanTime : "-")
-        };
-      }
-      if (mins <= 5) {
-        return {
-          label: "Live", cssClass: "live", stale: false,
-          text: `${normD ? normD + " " : ""}${hasValidTime ? cleanTime : "-"}${agoText(mins)}`
-        };
-      }
-      return {
-        label: "Stale", cssClass: "stale", stale: true,
-        text: `${normD ? normD + " " : ""}${hasValidTime ? cleanTime : "-"}${agoText(mins)}`
-      };
+    function pingStatus(mins, normD, t) {
+      const ct = String(t || "").trim();
+      const ok = ct && !/1899|invalid/i.test(ct);
+      if (mins === null) return { label:"Clock-In Only", cssClass:"clockin", stale:true, text:(normD ? normD + (ok ? " " + ct : "") : (ok ? ct : "-")) };
+      if (mins <= 5) return { label:"Live", cssClass:"live", stale:false, text:(normD ? normD + " " : "") + (ok ? ct : "-") + agoText(mins) };
+      return { label:"Stale", cssClass:"stale", stale:true, text:(normD ? normD + " " : "") + (ok ? ct : "-") + agoText(mins) };
     }
-
-    function gmapsUrl(lat, lng, mapUrl) {
-      if (mapUrl && /^https?:\/\//i.test(mapUrl)) return mapUrl;
-      return `https://www.google.com/maps?q=${lat},${lng}`;
-    }
-
-    function syncDropdownOptions(namesFromApi) {
-      const sel = document.getElementById("trailEmp");
-      const current = sel.value;
-      const merged = Array.from(new Set([...NAMES, ...namesFromApi])).filter(Boolean).sort((a, b) => a.localeCompare(b));
-      sel.innerHTML = '<option value="">-- Employee --</option>' +
-        merged.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
-      if (current) sel.value = current;
+    function gmapsUrl(lat, lng, u) { return (u && /^https?:\/\//i.test(u)) ? u : "https://www.google.com/maps?q=" + lat + "," + lng; }
+    function syncDropdownOptions(extra) {
+      const sel = document.getElementById("trailEmp"), cur = sel.value;
+      const merged = Array.from(new Set([...NAMES, ...extra])).filter(Boolean).sort((a,b) => a.localeCompare(b));
+      sel.innerHTML = '<option value="">-- Employee --</option>' + merged.map(n => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join("");
+      if (cur) sel.value = cur;
       document.getElementById("kpiRoster").innerText = String(merged.length);
     }
 
@@ -260,244 +194,92 @@
       if (loading) return;
       loading = true;
       const empListEl = document.getElementById("empList");
-      const countEl = document.getElementById("activeCount");
-
       try {
         const res = await fetch(WEB_APP_URL + "?action=getActiveLiveMap&t=" + Date.now(), { cache: "no-store" });
         const data = await res.json();
         const list = Array.isArray(data.employees) ? data.employees : (Array.isArray(data.data) ? data.data : []);
-
         latestEmpMap.clear();
-        const offsets = computeOffsets(list);
-        const seen = new Set();
-        const bounds = [];
-        let html = "";
-        let liveCount = 0;
-        let staleCount = 0;
+        const offsets = computeOffsets(list), seen = new Set(), bounds = [];
+        let html = "", liveCount = 0, staleCount = 0;
 
         list.forEach((emp, idx) => {
-          const name = String(emp.name || "").trim();
-          const lat = Number(emp.lat), lng = Number(emp.lng);
+          const name = String(emp.name || "").trim(), lat = Number(emp.lat), lng = Number(emp.lng);
           if (!name || isNaN(lat) || isNaN(lng)) return;
-
-          const normD = normDate(emp.date);
-          const url = gmapsUrl(lat, lng, emp.mapUrl);
+          const normD = normDate(emp.date), url = gmapsUrl(lat, lng, emp.mapUrl);
           latestEmpMap.set(name, { ...emp, name, lat, lng, date: normD, mapUrl: url });
-
-          const dOff = offsets.get(idx) || [0, 0];
-          const pLat = lat + dOff[0], pLng = lng + dOff[1];
-
-          seen.add(name);
-          bounds.push([pLat, pLng]);
-
-          const mins = minutesAgo(normD, emp.time);
-          const ping = pingStatus(mins, normD, emp.time);
+          const dOff = offsets.get(idx) || [0, 0], pLat = lat + dOff[0], pLng = lng + dOff[1];
+          seen.add(name); bounds.push([pLat, pLng]);
+          const ping = pingStatus(minutesAgo(normD, emp.time), normD, emp.time);
           if (ping.stale) staleCount++; else liveCount++;
-
-          const isSelected = trailName === name;
-          const popup =
-            "<b>" + esc(name) + "</b><br>" +
-            "Status: Logged In (" + esc(ping.label) + ")<br>" +
-            "Current / Last Seen: " + esc(ping.text) + "<br>" +
-            "Coords: " + lat.toFixed(6) + ", " + lng.toFixed(6) + "<br>" +
-            '<a href="' + esc(url) + '" target="_blank">Open in Google Maps</a>';
-
+          const sel = trailName === name;
+          const popup = "<b>" + esc(name) + "</b><br>Status: Logged In (" + esc(ping.label) + ")<br>Last Seen: " + esc(ping.text) + "<br><a href='" + esc(url) + "' target='_blank'>Google Maps</a>";
           let mk = markers.get(name);
-          if (mk) {
-            mk.setLatLng([pLat, pLng]);
-            mk.setIcon(personIcon(name, isSelected));
-            mk.setPopupContent(popup);
-          } else {
-            mk = L.marker([pLat, pLng], { icon: personIcon(name, isSelected) }).bindPopup(popup).addTo(map);
-            markers.set(name, mk);
-          }
-
-          html +=
-            '<div class="emp-card' + (isSelected ? " active" : "") + '" data-name="' + esc(name) + '">' +
-              '<div class="emp-top">' +
-                '<div class="emp-name">📍 ' + esc(name) + '</div>' +
-                '<span class="tag ' + ping.cssClass + '">' + esc(ping.label) + '</span>' +
-              '</div>' +
-              '<div class="emp-meta' + (ping.stale ? " stale" : "") + '">🕒 Current / Last Seen: ' + esc(ping.text) + '</div>' +
-              '<div class="emp-meta">🌐 ' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</div>' +
-              '<a class="emp-link" href="' + esc(url) + '" target="_blank" onclick="event.stopPropagation()">Google Maps ↗</a>' +
-            '</div>';
+          if (mk) { mk.setLatLng([pLat, pLng]); mk.setIcon(personIcon(name, sel)); mk.setPopupContent(popup); }
+          else { mk = L.marker([pLat, pLng], { icon: personIcon(name, sel) }).bindPopup(popup).addTo(map); markers.set(name, mk); }
+          html += '<div class="emp-card' + (sel ? " active" : "") + '" data-name="' + esc(name) + '">' +
+            '<div class="emp-top"><div class="emp-name">📍 ' + esc(name) + '</div><span class="tag ' + ping.cssClass + '">' + esc(ping.label) + '</span></div>' +
+            '<div class="emp-meta' + (ping.stale ? " stale" : "") + '">🕒 ' + esc(ping.text) + '</div>' +
+            '<div class="emp-meta">🌐 ' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</div>' +
+            '<a class="emp-link" href="' + esc(url) + '" target="_blank" onclick="event.stopPropagation()">Google Maps ↗</a></div>';
         });
 
-        countEl.innerText = "Active: " + seen.size;
+        document.getElementById("activeCount").innerText = "Active: " + seen.size;
         document.getElementById("kpiLoggedIn").innerText = String(seen.size);
         document.getElementById("kpiLive").innerText = String(liveCount);
         document.getElementById("kpiStale").innerText = String(staleCount);
         document.getElementById("updated").innerText = "Updated " + new Date().toLocaleTimeString("en-IN", { hour12: false });
-
         syncDropdownOptions(Array.from(seen));
-
-        markers.forEach((mk, name) => {
-          if (!seen.has(name)) { map.removeLayer(mk); markers.delete(name); }
-        });
-
-        if (bounds.length === 0) {
-          empListEl.innerHTML = '<div class="emp-meta">Sadhya konihi logged-in nahi.</div>';
-          return;
-        }
-
-        empListEl.innerHTML = html;
-
-        if (firstFit) {
-          map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
-          firstFit = false;
-        }
+        markers.forEach((mk, n) => { if (!seen.has(n)) { map.removeLayer(mk); markers.delete(n); } });
+        empListEl.innerHTML = bounds.length ? html : '<div class="emp-meta">Sadhya konihi logged-in nahi.</div>';
+        if (bounds.length && firstFit) { map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 }); firstFit = false; }
       } catch (err) {
-        empListEl.innerHTML = '<div class="emp-meta" style="color:red;">Error loading map: ' + esc(err.message) + '</div>';
-      } finally {
-        loading = false;
-      }
+        empListEl.innerHTML = '<div class="emp-meta" style="color:red;">Error: ' + esc(err.message) + '</div>';
+      } finally { loading = false; }
     }
 
     function fitAll() {
-      const pts = [];
-      markers.forEach((mk) => pts.push(mk.getLatLng()));
+      const pts = []; markers.forEach(mk => pts.push(mk.getLatLng()));
       if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
     }
-
-    const trailEmp = document.getElementById("trailEmp");
-    const trailDate = document.getElementById("trailDate");
-    const trailBox = document.getElementById("trailBox");
-    const trailLayer = L.layerGroup().addTo(map);
-
+    const trailEmp = document.getElementById("trailEmp"), trailDate = document.getElementById("trailDate"), trailBox = document.getElementById("trailBox");
     syncDropdownOptions([]);
-    (function () {
-      const n = new Date();
-      trailDate.value = n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
-    })();
+    (function(){ const n = new Date(); trailDate.value = n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0"); })();
     trailDate.addEventListener("change", () => { if (trailName) showTrail(trailName); });
     trailEmp.addEventListener("change", () => { if (trailEmp.value) showTrail(trailEmp.value); });
-
-    function distM(a, b) {
-      const R = 6371000, r = Math.PI / 180;
-      const dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
-      const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2;
-      return 2 * R * Math.asin(Math.sqrt(x));
-    }
-
-    function clearTrail() {
-      trailName = "";
-      trailLayer.clearLayers();
-      trailBox.innerHTML = "";
-      document.querySelectorAll(".emp-card.active").forEach((el) => el.classList.remove("active"));
-    }
+    function clearTrail() { trailName = ""; trailLayer.clearLayers(); trailBox.innerHTML = ""; document.querySelectorAll(".emp-card.active").forEach(el => el.classList.remove("active")); }
 
     async function showTrail(name, quiet, opts = {}) {
       name = (name || trailEmp.value || "").trim();
-      if (!name) { trailBox.innerHTML = '<div class="emp-meta">Aadhi employee select kara.</div>'; return; }
-      trailName = name;
-      trailEmp.value = name;
-      if (!quiet) trailBox.innerHTML = '<div class="emp-meta">Route load hot ahe...</div>';
-
+      if (!name) return;
+      trailName = name; trailEmp.value = name;
       try {
         const res = await fetch(WEB_APP_URL + "?action=getLiveTrail&name=" + encodeURIComponent(name) + "&t=" + Date.now(), { cache: "no-store" });
         const data = await res.json();
-
-        const allPts = (data.points || [])
-          .map((x) => {
-            const d = normDate(x.date);
-            const t = String(x.time || "").trim();
-            return { date: d, time: t, lat: Number(x.lat), lng: Number(x.lng), ts: parseTs(d, t) };
-          })
-          .filter((x) => !isNaN(x.lat) && !isNaN(x.lng))
-          .sort((a, b) => a.ts - b.ts);
-
+        const allPts = (data.points || []).map(x => { const d = normDate(x.date), t = String(x.time||"").trim(); return { date:d, time:t, lat:Number(x.lat), lng:Number(x.lng), ts:parseTs(d,t) }; })
+          .filter(x => !isNaN(x.lat) && !isNaN(x.lng)).sort((a,b) => a.ts - b.ts);
         const p = (trailDate.value || "").split("-");
-        let day = p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : "";
-        let pts = day ? allPts.filter((x) => x.date === day) : allPts;
-        let note = "";
-
-        if (!pts.length && allPts.length) {
-          const latest = allPts[allPts.length - 1];
-          day = latest.date;
-          if (!quiet && opts.syncDate) trailDate.value = toInputDate(day);
-          pts = allPts.filter((x) => x.date === day);
-          note = " (latest available date)";
-        } else if (!pts.length && latestEmpMap.has(name)) {
-          const live = latestEmpMap.get(name);
-          pts = [{ date: live.date, time: live.time, lat: live.lat, lng: live.lng, ts: parseTs(live.date, live.time) }];
-          day = live.date || "Latest";
-          note = " (current live ping only)";
-        }
-
+        let day = p.length === 3 ? p[2]+"/"+p[1]+"/"+p[0] : "", pts = day ? allPts.filter(x => x.date === day) : allPts;
+        if (!pts.length && allPts.length) { day = allPts[allPts.length-1].date; if (!quiet && opts.syncDate) trailDate.value = toInputDate(day); pts = allPts.filter(x => x.date === day); }
         trailLayer.clearLayers();
-        if (!pts.length) {
-          trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">' + esc(name) + " — " + esc(day) + '</div><div class="emp-meta">Hya divshi location data nahi.</div></div>';
-          return;
-        }
-
-        const stops = [];
-        pts.forEach((pt) => {
-          const last = stops[stops.length - 1];
-          if (last && distM(last, pt) < 40) last.to = pt.time;
-          else stops.push({ lat: pt.lat, lng: pt.lng, from: pt.time, to: pt.time });
-        });
-
-        if (pts.length > 1) {
-          L.polyline(pts.map((x) => [x.lat, x.lng]), { color: "#2563eb", weight: 4, opacity: 0.8 }).addTo(trailLayer);
-        }
-
-        stops.forEach((s, i) => {
-          const isFirst = i === 0, isLast = i === stops.length - 1;
-          const color = isLast ? "#dc2626" : isFirst ? "#16a34a" : "#2563eb";
-          const label = (i + 1) + ". " + s.from + (s.to !== s.from ? " - " + s.to : "") + (isLast ? " (Current)" : "");
-          L.circleMarker([s.lat, s.lng], { radius: isFirst || isLast ? 9 : 6, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 })
-            .bindTooltip(label).addTo(trailLayer);
-        });
-
+        if (!pts.length) { trailBox.innerHTML = '<div class="emp-meta">Location data nahi.</div>'; return; }
+        if (pts.length > 1) L.polyline(pts.map(x => [x.lat, x.lng]), { color: "#2563eb", weight: 4, opacity: 0.8 }).addTo(trailLayer);
         const cur = pts[pts.length - 1];
-        trailBox.innerHTML =
-          '<div class="trail-box">' +
-            '<div class="trail-head">🛣️ ' + esc(name) + " — " + esc(day) + esc(note) + " (" + pts.length + " points)</div>" +
-            '<div class="stop latest"><b>Current / Latest: ' + esc(cur.time || "-") + '</b><br>' +
-              cur.lat.toFixed(6) + ", " + cur.lng.toFixed(6) +
-              ' <a class="emp-link" target="_blank" href="https://www.google.com/maps?q=' + cur.lat + "," + cur.lng + '">Maps ↗</a></div>' +
-            stops.map((s, i) =>
-              '<div class="stop' + (i === stops.length - 1 ? " latest" : "") + '"><b>' + (i + 1) + ". " + esc(s.from) + (s.to !== s.from ? " → " + esc(s.to) : "") + "</b><br>" +
-              s.lat.toFixed(6) + ", " + s.lng.toFixed(6) +
-              ' <a class="emp-link" target="_blank" href="https://www.google.com/maps?q=' + s.lat + "," + s.lng + '">Maps ↗</a></div>'
-            ).join("") +
-          '</div>';
-
-        const mk = markers.get(name);
-        if (mk && !quiet) mk.openPopup();
-
-        if (!quiet) {
-          map.fitBounds(pts.map((x) => [x.lat, x.lng]), { padding: [40, 40], maxZoom: 17 });
-        }
-      } catch (err) {
-        trailBox.innerHTML = '<div class="emp-meta" style="color:red;">Route error: ' + esc(err.message) + "</div>";
-      }
+        trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">🛣️ ' + esc(name) + ' — ' + esc(day) + ' (' + pts.length + ')</div>' +
+          '<div class="stop latest"><b>Latest: ' + esc(cur.time || "-") + '</b><br>' + cur.lat.toFixed(6) + ', ' + cur.lng.toFixed(6) + '</div></div>';
+        if (!quiet) map.fitBounds(pts.map(x => [x.lat, x.lng]), { padding: [40, 40], maxZoom: 17 });
+      } catch (err) { trailBox.innerHTML = '<div class="emp-meta" style="color:red;">' + esc(err.message) + '</div>'; }
     }
 
-    setInterval(() => { if (trailName) showTrail(trailName, true); }, AUTO_REFRESH_MS);
-
     document.getElementById("empList").addEventListener("click", (e) => {
-      const card = e.target.closest(".emp-card");
-      if (!card) return;
-      const name = card.dataset.name;
-      const live = latestEmpMap.get(name);
-      if (live && live.date) {
-        const inp = toInputDate(live.date);
-        if (inp) trailDate.value = inp;
-      }
+      const card = e.target.closest(".emp-card"); if (!card) return;
+      const name = card.dataset.name, live = latestEmpMap.get(name);
+      if (live && live.date) { const inp = toInputDate(live.date); if (inp) trailDate.value = inp; }
       showTrail(name, false, { syncDate: true });
     });
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
-        map.invalidateSize();
-        loadLiveMap();
-      }
-    });
-
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { map.invalidateSize(); loadLiveMap(); } });
     loadLiveMap();
     setInterval(loadLiveMap, AUTO_REFRESH_MS);
+    setInterval(() => { if (trailName) showTrail(trailName, true); }, AUTO_REFRESH_MS);
   </script>
 </body>
 </html>
