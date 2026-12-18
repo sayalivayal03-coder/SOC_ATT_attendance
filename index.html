@@ -20,7 +20,7 @@
     .sidebar{background:#fff;border-radius:12px;border:1px solid #cbd5e1;padding:14px;overflow-y:auto;box-shadow:0 4px 14px rgba(0,0,0,.06)}
     .sidebar h2{margin:0 0 10px;font-size:15px;color:#1a365d}
     .emp-card{border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px 12px;margin-bottom:10px;cursor:pointer}
-    .emp-card:hover,.emp-card.active{border-color:#2563eb;background:#eff6ff}
+    .emp-card:hover{border-color:#2563eb}
     .emp-name{font-weight:700;color:#0f172a;font-size:14px}
     .emp-meta{font-size:12px;color:#475569;margin-top:4px}
     .emp-meta.stale{color:#b45309;font-weight:700}
@@ -29,7 +29,6 @@
     .trail-box{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #e2e8f0}
     .trail-head{font-size:13px;font-weight:700;color:#1a365d;margin-bottom:8px}
     .stop{font-size:12px;color:#334155;padding:6px 8px;border-left:4px solid #2563eb;background:#f8fafc;margin-bottom:6px;border-radius:0 6px 6px 0}
-    .stop.latest{border-left-color:#dc2626;background:#fef2f2}
     .stop b{color:#0f172a}
     @media (max-width:820px){.container{grid-template-columns:1fr;height:auto}#map{height:380px}}
   </style>
@@ -70,48 +69,25 @@
     }).addTo(map);
 
     const markers = new Map();
-    const latestEmpMap = new Map();
     let firstFit = true;
     let loading = false;
 
     function esc(s) {
       return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
-        "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
+        "&": "&",
+        "<": "<",
+        ">": ">",
+        '"': """,
+        "'": "'"
       }[c]));
     }
 
-    // Normalize any date ("dd/MM/yyyy", "yyyy-MM-dd", "M/d/yyyy", ISO) -> "dd/MM/yyyy"
-    function normDate(raw) {
-      if (!raw) return "";
-      const s = String(raw).trim();
-      let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
-      if (m) return String(m[1]).padStart(2, "0") + "/" + String(m[2]).padStart(2, "0") + "/" + m[3];
-      m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
-      if (m) return String(m[3]).padStart(2, "0") + "/" + String(m[2]).padStart(2, "0") + "/" + m[1];
-      const dt = new Date(s);
-      if (!isNaN(dt.getTime())) {
-        return String(dt.getDate()).padStart(2, "0") + "/" + String(dt.getMonth() + 1).padStart(2, "0") + "/" + dt.getFullYear();
-      }
-      return s;
-    }
-
-    function toInputDate(ddmmyyyy) {
-      const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(ddmmyyyy || "");
-      return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
-    }
-
-    function parseTs(dateStr, timeStr) {
-      const d = normDate(dateStr);
-      const dm = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d);
-      const tm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(timeStr || "").trim());
-      if (!dm || !tm) return 0;
-      return new Date(+dm[3], +dm[2] - 1, +dm[1], +tm[1], +tm[2], +(tm[3] || 0)).getTime();
-    }
-
     function minutesAgo(dateStr, timeStr) {
-      const ts = parseTs(dateStr, timeStr);
-      if (!ts) return null;
-      return Math.max(0, Math.round((Date.now() - ts) / 60000));
+      const d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(dateStr || "");
+      const t = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(timeStr || "");
+      if (!d || !t) return null;
+      const dt = new Date(+d[3], +d[2] - 1, +d[1], +t[1], +t[2], +(t[3] || 0));
+      return Math.max(0, Math.round((Date.now() - dt.getTime()) / 60000));
     }
 
     function agoText(m) {
@@ -119,20 +95,6 @@
       if (m < 1) return " (ata)";
       if (m < 60) return " (" + m + " min purvi)";
       return " (" + Math.floor(m / 60) + " tas " + (m % 60) + " min purvi)";
-    }
-
-    function gmapsUrl(lat, lng, mapUrl) {
-      if (mapUrl && /^https?:\/\//i.test(mapUrl)) return mapUrl;
-      return `https://www.google.com/maps?q=${lat},${lng}`;
-    }
-
-    function syncDropdownOptions(namesFromApi) {
-      const sel = document.getElementById("trailEmp");
-      const current = sel.value;
-      const merged = Array.from(new Set([...NAMES, ...namesFromApi])).filter(Boolean).sort((a, b) => a.localeCompare(b));
-      sel.innerHTML = '<option value="">-- Employee --</option>' +
-        merged.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
-      if (current) sel.value = current;
     }
 
     async function loadLiveMap() {
@@ -149,51 +111,41 @@
         countEl.innerText = "Active: " + list.length;
         document.getElementById("updated").innerText = "Updated " + new Date().toLocaleTimeString("en-IN", { hour12: false });
 
-        latestEmpMap.clear();
         const seen = new Set();
         const bounds = [];
         let html = "";
 
         list.forEach((emp) => {
-          const name = String(emp.name || "").trim();
           const lat = Number(emp.lat), lng = Number(emp.lng);
-          if (!name || isNaN(lat) || isNaN(lng)) return;
-
-          const normD = normDate(emp.date);
-          const url = gmapsUrl(lat, lng, emp.mapUrl);
-          latestEmpMap.set(name, { ...emp, name, lat, lng, date: normD, mapUrl: url });
-
-          seen.add(name);
+          if (isNaN(lat) || isNaN(lng)) return;
+          seen.add(emp.name);
           bounds.push([lat, lng]);
 
-          const mins = minutesAgo(normD, emp.time);
+          const mins = minutesAgo(emp.date, emp.time);
           const stale = mins !== null && mins > 5;
           const popup =
-            "<b>" + esc(name) + "</b><br>" +
-            "Last Seen: " + esc(normD ? normD + " " : "") + esc(emp.time || "-") + esc(agoText(mins)) + "<br>" +
+            "<b>" + esc(emp.name) + "</b><br>" +
+            "Last Seen: " + esc(emp.time || "-") + esc(agoText(mins)) + "<br>" +
             "Coords: " + lat.toFixed(6) + ", " + lng.toFixed(6) + "<br>" +
-            '<a href="' + esc(url) + '" target="_blank">Open in Google Maps</a>';
+            '<a href="' + esc(emp.mapUrl) + '" target="_blank">Open in Google Maps</a>';
 
-          let mk = markers.get(name);
+          let mk = markers.get(emp.name);
           if (mk) {
             mk.setLatLng([lat, lng]);
             mk.setPopupContent(popup);
           } else {
             mk = L.marker([lat, lng]).bindPopup(popup).addTo(map);
-            markers.set(name, mk);
+            markers.set(emp.name, mk);
           }
 
-          const isSelected = trailName === name ? " active" : "";
           html +=
-            '<div class="emp-card' + isSelected + '" data-name="' + esc(name) + '">' +
-              '<div class="emp-name">📍 ' + esc(name) + '</div>' +
-              '<div class="emp-meta' + (stale ? " stale" : "") + '">🕒 Last Seen: ' + esc(normD ? normD + " " : "") + esc(emp.time || "-") + esc(agoText(mins)) + '</div>' +
+            '<div class="emp-card" data-name="' + esc(emp.name) + '">' +
+              '<div class="emp-name">📍 ' + esc(emp.name) + '</div>' +
+              '<div class="emp-meta' + (stale ? " stale" : "") + '">🕒 Last Seen: ' + esc(emp.time || "-") + esc(agoText(mins)) + '</div>' +
               '<div class="emp-meta">🌐 ' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</div>' +
-              '<a class="emp-link" href="' + esc(url) + '" target="_blank" onclick="event.stopPropagation()">Google Maps ↗</a>' +
+              '<a class="emp-link" href="' + esc(emp.mapUrl) + '" target="_blank" onclick="event.stopPropagation()">Google Maps ↗</a>' +
             '</div>';
         });
-
-        syncDropdownOptions(Array.from(seen));
 
         markers.forEach((mk, name) => {
           if (!seen.has(name)) { map.removeLayer(mk); markers.delete(name); }
@@ -230,7 +182,7 @@
     const trailLayer = L.layerGroup().addTo(map);
     let trailName = "";
 
-    syncDropdownOptions([]);
+    trailEmp.innerHTML = '<option value="">-- Employee --</option>' + NAMES.map((n) => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join("");
     (function () {
       const n = new Date();
       trailDate.value = n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
@@ -249,11 +201,10 @@
       trailName = "";
       trailLayer.clearLayers();
       trailBox.innerHTML = "";
-      document.querySelectorAll(".emp-card.active").forEach((el) => el.classList.remove("active"));
     }
 
-    async function showTrail(name, quiet, opts = {}) {
-      name = (name || trailEmp.value || "").trim();
+    async function showTrail(name, quiet) {
+      name = name || trailEmp.value;
       if (!name) { trailBox.innerHTML = '<div class="emp-meta">Aadhi employee select kara.</div>'; return; }
       trailName = name;
       trailEmp.value = name;
@@ -262,38 +213,17 @@
       try {
         const res = await fetch(WEB_APP_URL + "?action=getLiveTrail&name=" + encodeURIComponent(name) + "&t=" + Date.now(), { cache: "no-store" });
         const data = await res.json();
+        const p = trailDate.value.split("-");
+        const day = p[2] + "/" + p[1] + "/" + p[0];
 
-        const allPts = (data.points || [])
-          .map((x) => {
-            const d = normDate(x.date);
-            const t = String(x.time || "").trim();
-            return { date: d, time: t, lat: Number(x.lat), lng: Number(x.lng), ts: parseTs(d, t) };
-          })
-          .filter((x) => !isNaN(x.lat) && !isNaN(x.lng))
-          .sort((a, b) => a.ts - b.ts);
-
-        const p = (trailDate.value || "").split("-");
-        let day = p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : "";
-        let pts = day ? allPts.filter((x) => x.date === day) : allPts;
-        let note = "";
-
-        // Jar selected date la data nasel, pan latest live employee row / trail point asel tar to dakhav
-        if (!pts.length && allPts.length) {
-          const latest = allPts[allPts.length - 1];
-          day = latest.date;
-          if (!quiet && opts.syncDate) trailDate.value = toInputDate(day);
-          pts = allPts.filter((x) => x.date === day);
-          note = " (latest available date)";
-        } else if (!pts.length && latestEmpMap.has(name)) {
-          const live = latestEmpMap.get(name);
-          pts = [{ date: live.date, time: live.time, lat: live.lat, lng: live.lng, ts: parseTs(live.date, live.time) }];
-          day = live.date || "Latest";
-          note = " (current live ping only)";
-        }
+        const pts = (data.points || [])
+          .filter((x) => x.date === day)
+          .map((x) => ({ time: x.time, lat: Number(x.lat), lng: Number(x.lng) }))
+          .filter((x) => !isNaN(x.lat) && !isNaN(x.lng));
 
         trailLayer.clearLayers();
         if (!pts.length) {
-          trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">' + esc(name) + " — " + esc(day) + '</div><div class="emp-meta">Hya divshi location data nahi.</div></div>';
+          trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">' + esc(name) + " — " + day + '</div><div class="emp-meta">Hya divshi location data nahi.</div></div>';
           return;
         }
 
@@ -304,38 +234,25 @@
           else stops.push({ lat: pt.lat, lng: pt.lng, from: pt.time, to: pt.time });
         });
 
-        if (pts.length > 1) {
-          L.polyline(pts.map((x) => [x.lat, x.lng]), { color: "#2563eb", weight: 4, opacity: 0.8 }).addTo(trailLayer);
-        }
+        L.polyline(pts.map((x) => [x.lat, x.lng]), { color: "#2563eb", weight: 4, opacity: 0.8 }).addTo(trailLayer);
 
         stops.forEach((s, i) => {
           const isFirst = i === 0, isLast = i === stops.length - 1;
           const color = isLast ? "#dc2626" : isFirst ? "#16a34a" : "#2563eb";
-          const label = (i + 1) + ". " + s.from + (s.to !== s.from ? " - " + s.to : "") + (isLast ? " (Current)" : "");
+          const label = (i + 1) + ". " + s.from + (s.to !== s.from ? " - " + s.to : "");
           L.circleMarker([s.lat, s.lng], { radius: isFirst || isLast ? 9 : 6, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 })
             .bindTooltip(label).addTo(trailLayer);
         });
 
-        const cur = pts[pts.length - 1];
         trailBox.innerHTML =
-          '<div class="trail-box">' +
-            '<div class="trail-head">🛣️ ' + esc(name) + " — " + esc(day) + esc(note) + " (" + pts.length + " points)</div>" +
-            '<div class="stop latest"><b>Current / Latest: ' + esc(cur.time || "-") + '</b><br>' +
-              cur.lat.toFixed(6) + ", " + cur.lng.toFixed(6) +
-              ' <a class="emp-link" target="_blank" href="https://www.google.com/maps?q=' + cur.lat + "," + cur.lng + '">Maps ↗</a></div>' +
-            stops.map((s, i) =>
-              '<div class="stop' + (i === stops.length - 1 ? " latest" : "") + '"><b>' + (i + 1) + ". " + esc(s.from) + (s.to !== s.from ? " → " + esc(s.to) : "") + "</b><br>" +
-              s.lat.toFixed(6) + ", " + s.lng.toFixed(6) +
-              ' <a class="emp-link" target="_blank" href="https://www.google.com/maps?q=' + s.lat + "," + s.lng + '">Maps ↗</a></div>'
-            ).join("") +
-          '</div>';
+          '<div class="trail-box"><div class="trail-head">🛣️ ' + esc(name) + " — " + day + " (" + pts.length + " points)</div>" +
+          stops.map((s, i) =>
+            '<div class="stop"><b>' + (i + 1) + ". " + esc(s.from) + (s.to !== s.from ? " → " + esc(s.to) : "") + "</b><br>" +
+            s.lat.toFixed(6) + ", " + s.lng.toFixed(6) +
+            ' <a class="emp-link" target="_blank" href="https://www.google.com/maps?q=' + s.lat + "," + s.lng + '">Maps ↗</a></div>'
+          ).join("") + "</div>";
 
-        const mk = markers.get(name);
-        if (mk && !quiet) mk.openPopup();
-
-        if (!quiet) {
-          map.fitBounds(pts.map((x) => [x.lat, x.lng]), { padding: [40, 40], maxZoom: 17 });
-        }
+        if (!quiet) map.fitBounds(pts.map((x) => [x.lat, x.lng]), { padding: [40, 40], maxZoom: 17 });
       } catch (err) {
         trailBox.innerHTML = '<div class="emp-meta" style="color:red;">Route error: ' + esc(err.message) + "</div>";
       }
@@ -346,13 +263,7 @@
     document.getElementById("empList").addEventListener("click", (e) => {
       const card = e.target.closest(".emp-card");
       if (!card) return;
-      const name = card.dataset.name;
-      const live = latestEmpMap.get(name);
-      if (live && live.date) {
-        const inp = toInputDate(live.date);
-        if (inp) trailDate.value = inp;
-      }
-      showTrail(name, false, { syncDate: true });
+      showTrail(card.dataset.name);
     });
 
     document.addEventListener("visibilitychange", () => {
