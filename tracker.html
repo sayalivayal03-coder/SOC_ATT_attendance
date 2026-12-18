@@ -3,240 +3,335 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Live Route Tracker</title>
+  <title>All Logged-In Employees Live Map - Shree Om Construction</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     *{box-sizing:border-box}
     body{margin:0;font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif;background:#eef2f6;color:#1e293b}
-    .topbar{background:#1a365d;color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-    .topbar h1{margin:0;font-size:17px}
-    .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-    .sel,.btn{padding:7px 11px;border-radius:8px;font-size:12px;font-weight:700;border:none}
-    .sel{background:#fff;color:#0f172a}
-    .btn{cursor:pointer;background:#f59e0b;color:#0f172a}
-    .badge{background:#0284c7;color:#fff;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700}
-    .badge.on{background:#16a34a}
-    .badge.off{background:#64748b}
-    .wrap{max-width:1360px;margin:12px auto;padding:0 12px}
-    .grid{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
-    .card{background:#fff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden}
-    #map{width:100%;height:520px}
-    .side{padding:12px;max-height:520px;overflow-y:auto}
-    .stop{font-size:12px;padding:7px 9px;border-left:4px solid #2563eb;background:#f8fafc;margin-bottom:7px;border-radius:0 6px 6px 0}
-    .stop.start{border-left-color:#16a34a;background:#f0fdf4}
-    .stop.end{border-left-color:#dc2626;background:#fef2f2}
-    .status{padding:8px 14px;font-size:12px;font-weight:700;background:#fff;border-bottom:1px solid #e2e8f0}
-    @media(max-width:900px){.grid{grid-template-columns:1fr}#map,.side{height:380px}}
+    .topbar{background:#1a365d;color:#fff;padding:12px 18px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+    .topbar h1{margin:0;font-size:17px;font-weight:700}
+    .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .badge{background:#16a34a;color:#fff;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700}
+    .updated{font-size:12px;color:#cbd5e1}
+    .btn{border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;background:#f59e0b;color:#0f172a}
+    .btn:hover{background:#d97706;color:#fff}
+    .btn.secondary{background:#e2e8f0;color:#0f172a}
+    .btn.secondary:hover{background:#cbd5e1}
+    .wrap{display:grid;grid-template-columns:1fr 360px;gap:12px;padding:12px;height:calc(100vh - 64px)}
+    #map{width:100%;height:100%;min-height:420px;border-radius:12px;border:1px solid #cbd5e1;box-shadow:0 4px 14px rgba(0,0,0,.06);z-index:1}
+    .sidebar{background:#fff;border-radius:12px;border:1px solid #cbd5e1;padding:12px;overflow-y:auto;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+    .sidebar h2{margin:0 0 10px;font-size:14px;color:#1a365d;display:flex;justify-content:space-between;align-items:center}
+    .emp-card{border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px 12px;margin-bottom:9px;cursor:pointer;transition:.15s}
+    .emp-card:hover,.emp-card.active{border-color:#2563eb;background:#eff6ff}
+    .emp-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+    .emp-name{font-weight:700;color:#0f172a;font-size:13px;display:flex;align-items:center;gap:6px}
+    .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex-shrink:0}
+    .tag{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+    .tag.live{background:#dcfce7;color:#166534}
+    .tag.stale{background:#fef3c7;color:#92400e}
+    .emp-meta{font-size:11px;color:#475569;margin-top:4px}
+    .emp-link{display:inline-block;margin-top:5px;font-size:11px;font-weight:700;color:#16a34a;text-decoration:none}
+    .empty{padding:16px;text-align:center;color:#64748b;font-size:13px}
+    @media(max-width:900px){
+      .wrap{grid-template-columns:1fr;height:auto}
+      #map{height:380px}
+    }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <h1>After-Login GPS Route Tracker</h1>
-    <div class="row">
-      <span id="badge" class="badge off">Tracker: OFF</span>
-      <select id="empSel" class="sel"></select>
-      <input type="date" id="dateSel" class="sel" />
-      <button type="button" class="btn" id="btnRoute">Show Route</button>
+    <h1>🗺️ All Logged-In Employees Live Map</h1>
+    <div class="controls">
+      <span id="activeCount" class="badge">Logged In: 0</span>
+      <span id="updated" class="updated"></span>
+      <button type="button" class="btn secondary" id="btnAll">Show All Routes</button>
+      <button type="button" class="btn" id="btnRefresh">Refresh Now</button>
     </div>
   </div>
-  <div id="status" class="status">Employee login varchya sync chi vat pahat ahe...</div>
+
   <div class="wrap">
-    <div class="grid">
-      <div class="card"><div id="map"></div></div>
-      <div class="card"><div id="stops" class="side">Route stops ithe distil.</div></div>
+    <div id="map"></div>
+    <div class="sidebar">
+      <h2>
+        <span>Logged-In Employees & Movement</span>
+        <span id="focusLabel" style="font-size:11px;color:#2563eb;font-weight:600;">All</span>
+      </h2>
+      <div id="empList"><div class="empty">Loading live employees...</div></div>
     </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
-    var WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw0ToAb14iu501XqIOt2iOeD_ynAAZuTDpn82exq17MXSq0HZjDPPtXtn-cquZTwFA/exec";
-    var PING_MS = 30000;
-    var ACTIVE_KEY = "soc_tracking_active";
-    var USER_KEY = "soc_tracking_user";
+    // !!! index.html madhla ekach /exec URL ithe theva !!!
+    var WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyJvnBPbpawGsbWTamZ_-lUIbTi7eJz0UlklIV5fdpyO45hlG490sGycavat33LKAFN/exec";
+    var REFRESH_MS = 15000;
 
-    var NAMES = [
-      "Ammer Sayyed","Ankita Nipane","Arun kharat","Bhagyashri Velhal","Bhumika Surve",
-      "Gayatri Salunke","Pranav Adagale","Purushottam Musmade","Ravi Janwade","Sayali Wayal",
-      "Sayyed Faiyaz","Shahebaz Khan","Shahidafridi Pinitod","Snehal Vanage","Tanay Jadhav",
-      "Toufik Sayyad","Vikas Dolse","Vikas Hiranwale"
+    var PALETTE = [
+      "#2563eb", "#16a34a", "#dc2626", "#9333ea", "#ea580c",
+      "#0891b2", "#ca8a04", "#db2777", "#4f46e5", "#0d9488"
     ];
 
     var map = L.map("map").setView([18.5204, 73.8567], 12);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
-    var layer = L.layerGroup().addTo(map);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "© OpenStreetMap"
+    }).addTo(map);
 
-    var empSel = document.getElementById("empSel");
-    var dateSel = document.getElementById("dateSel");
-    var statusEl = document.getElementById("status");
-    var badgeEl = document.getElementById("badge");
-    var stopsEl = document.getElementById("stops");
+    var markersLayer = L.layerGroup().addTo(map);
+    var routesLayer = L.layerGroup().addTo(map);
 
-    var timer = null;
-    var currentTrackingUser = "";
-    var lastLoadedUser = "";
+    var activeEmployees = [];
+    var colorMap = new Map();
+    var focusedName = "";
+    var isLoading = false;
+    var firstFit = true;
 
-    function esc(s){var d=document.createElement("div");d.textContent=s==null?"":String(s);return d.innerHTML;}
-    function cleanTime(v){var s=String(v||"").trim();if(!s)return"-";if(/1899|GMT/i.test(s)){var m=s.match(/(\d{1,2}:\d{2}:\d{2})/);return m?m[1]:"-";}return s;}
-    function cleanDate(v){var s=String(v||"").trim();if(!s||/1899|GMT/i.test(s))return"";var m=/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s);return m?m[1].padStart(2,"0")+"/"+m[2].padStart(2,"0")+"/"+m[3]:s;}
-    function distM(a,b){var R=6371000,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r,x=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)*Math.sin(dLo/2);return 2*R*Math.asin(Math.sqrt(x));}
+    function esc(s) {
+      var d = document.createElement("div");
+      d.textContent = s == null ? "" : String(s);
+      return d.innerHTML;
+    }
 
-    function sendPing(name){
-      if(!name || localStorage.getItem(ACTIVE_KEY) !== "1") return;
-      if(!navigator.geolocation){
-        statusEl.textContent = "Browser GPS support karat nahi.";
+    function normName(s) {
+      return String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+    }
+
+    function getColor(name) {
+      var key = normName(name);
+      if (!colorMap.has(key)) {
+        colorMap.set(key, PALETTE[colorMap.size % PALETTE.length]);
+      }
+      return colorMap.get(key);
+    }
+
+    function todayDDMMYYYY() {
+      var now = new Date();
+      return String(now.getDate()).padStart(2, "0") + "/" +
+        String(now.getMonth() + 1).padStart(2, "0") + "/" +
+        now.getFullYear();
+    }
+
+    function cleanDate(v) {
+      if (!v) return "";
+      var s = String(v).trim();
+      if (!s || /1899|GMT/i.test(s)) return "";
+      var m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s);
+      if (m) return m[1].padStart(2, "0") + "/" + m[2].padStart(2, "0") + "/" + m[3];
+      var ymd = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(s);
+      if (ymd) return ymd[3].padStart(2, "0") + "/" + ymd[2].padStart(2, "0") + "/" + ymd[1];
+      var dt = new Date(s);
+      if (!isNaN(dt.getTime()) && dt.getFullYear() >= 1970) {
+        return String(dt.getDate()).padStart(2, "0") + "/" +
+          String(dt.getMonth() + 1).padStart(2, "0") + "/" +
+          dt.getFullYear();
+      }
+      return s;
+    }
+
+    function cleanTime(v) {
+      var s = String(v || "").trim();
+      if (!s) return "-";
+      if (/1899|GMT/i.test(s)) {
+        var m = s.match(/(\d{1,2}:\d{2}:\d{2})/);
+        return m ? m[1] : "-";
+      }
+      return s;
+    }
+
+    function parseTs(dateStr, timeStr) {
+      var d = cleanDate(dateStr);
+      var dm = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d);
+      var tm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(timeStr || "").trim());
+      if (!dm || !tm) return 0;
+      var ts = new Date(+dm[3], +dm[2] - 1, +dm[1], +tm[1], +tm[2], +(tm[3] || 0)).getTime();
+      return isNaN(ts) ? 0 : ts;
+    }
+
+    function isLivePing(dateStr, timeStr) {
+      var ts = parseTs(dateStr, timeStr);
+      if (!ts) return false;
+      return (Date.now() - ts) <= 5 * 60 * 1000;
+    }
+
+    async function fetchTrailForEmployee(name, dayStr) {
+      try {
+        var res = await fetch(
+          WEB_APP_URL + "?action=getLiveTrail&name=" + encodeURIComponent(name) + "&t=" + Date.now(),
+          { cache: "no-store" }
+        );
+        var data = await res.json();
+        var target = normName(name);
+        return (data.points || [])
+          .filter(function(p) { return !p.name || normName(p.name) === target; })
+          .map(function(p) {
+            return {
+              date: cleanDate(p.date),
+              time: cleanTime(p.time),
+              lat: Number(p.lat),
+              lng: Number(p.lng)
+            };
+          })
+          .filter(function(p) {
+            return !isNaN(p.lat) && !isNaN(p.lng) && (p.lat !== 0 || p.lng !== 0) &&
+              (!dayStr || p.date === dayStr);
+          });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function renderRoutes() {
+      routesLayer.clearLayers();
+      var dayStr = todayDDMMYYYY();
+      var targets = focusedName
+        ? activeEmployees.filter(function(e) { return normName(e.name) === normName(focusedName); })
+        : activeEmployees;
+
+      var allBounds = [];
+
+      for (var i = 0; i < targets.length; i++) {
+        var emp = targets[i];
+        var col = getColor(emp.name);
+        var pts = await fetchTrailForEmployee(emp.name, dayStr);
+
+        if (pts.length > 1) {
+          var latlngs = pts.map(function(p) { return [p.lat, p.lng]; });
+          L.polyline(latlngs, {
+            color: col,
+            weight: focusedName ? 5 : 3.5,
+            opacity: 0.85
+          }).addTo(routesLayer);
+
+          // Start point marker
+          L.circleMarker(latlngs[0], {
+            radius: 6,
+            color: "#fff",
+            weight: 2,
+            fillColor: "#16a34a",
+            fillOpacity: 1
+          }).bindPopup("<b>" + esc(emp.name) + "</b><br>Start: " + esc(pts[0].time)).addTo(routesLayer);
+
+          latlngs.forEach(function(ll) { allBounds.push(ll); });
+        } else if (!isNaN(emp.lat) && !isNaN(emp.lng)) {
+          allBounds.push([emp.lat, emp.lng]);
+        }
+      }
+
+      if (allBounds.length > 0 && (firstFit || focusedName)) {
+        map.fitBounds(allBounds, { padding: [35, 35], maxZoom: 16 });
+        firstFit = false;
+      }
+    }
+
+    function renderSidebarAndMarkers() {
+      markersLayer.clearLayers();
+      var empListEl = document.getElementById("empList");
+      var countEl = document.getElementById("activeCount");
+      var focusEl = document.getElementById("focusLabel");
+
+      countEl.textContent = "Logged In: " + activeEmployees.length;
+      focusEl.textContent = focusedName ? focusedName : "All";
+
+      if (!activeEmployees.length) {
+        empListEl.innerHTML = '<div class="empty">Sadhya konihi logged-in nahiye.</div>';
         return;
       }
-      navigator.geolocation.getCurrentPosition(function(pos){
-        if(localStorage.getItem(ACTIVE_KEY) !== "1") return;
-        var lat = pos.coords.latitude, lng = pos.coords.longitude;
-        fetch(WEB_APP_URL, {
-          method: "POST",
-          headers: {"Content-Type": "text/plain;charset=utf-8"},
-          body: JSON.stringify({action: "liveTracking", name: name, lat: lat, lng: lng})
-        })
-        .then(function(){
-          statusEl.textContent = "Live ping saved: " + name + " (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")";
-          loadRoute(name, true);
-        })
-        .catch(function(){
-          statusEl.textContent = "Live ping send hot nahiye (network check kara).";
+
+      var html = "";
+      activeEmployees.forEach(function(emp) {
+        var name = String(emp.name || "").trim();
+        var lat = Number(emp.lat);
+        var lng = Number(emp.lng);
+        if (!name || isNaN(lat) || isNaN(lng)) return;
+
+        var col = getColor(name);
+        var normD = cleanDate(emp.date);
+        var normT = cleanTime(emp.time);
+        var live = isLivePing(normD, normT);
+        var url = emp.mapUrl || ("https://www.google.com/maps?q=" + lat + "," + lng);
+        var isActive = focusedName && normName(focusedName) === normName(name);
+
+        var mk = L.circleMarker([lat, lng], {
+          radius: isActive ? 12 : 9,
+          color: "#ffffff",
+          weight: 2.5,
+          fillColor: col,
+          fillOpacity: 1
+        }).bindPopup(
+          "<b>" + esc(name) + "</b><br>" +
+          "Status: " + (live ? "Live" : "Logged In") + "<br>" +
+          "Last Seen: " + esc(normD + " " + normT) + "<br>" +
+          "Coords: " + lat.toFixed(6) + ", " + lng.toFixed(6) + "<br>" +
+          '<a href="' + esc(url) + '" target="_blank">Open in Google Maps</a>'
+        );
+
+        mk.on("click", function() {
+          focusedName = name;
+          renderSidebarAndMarkers();
+          renderRoutes();
         });
-      }, function(){
-        statusEl.textContent = "GPS permission allow kara.";
-      }, {enableHighAccuracy: true, timeout: 9000});
-    }
+        mk.addTo(markersLayer);
 
-    function startTrack(name){
-      if(!name) return;
-      empSel.value = name;
-      badgeEl.textContent = "Tracker: ON (" + name + ")";
-      badgeEl.className = "badge on";
+        html +=
+          '<div class="emp-card' + (isActive ? " active" : "") + '" data-name="' + esc(name) + '">' +
+            '<div class="emp-top">' +
+              '<div class="emp-name"><span class="dot" style="background:' + col + '"></span>' + esc(name) + '</div>' +
+              '<span class="tag ' + (live ? "live" : "stale") + '">' + (live ? "LIVE" : "LOGGED IN") + '</span>' +
+            '</div>' +
+            '<div class="emp-meta">🕒 ' + esc((normD ? normD + " " : "") + normT) + '</div>' +
+            '<div class="emp-meta">📍 ' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</div>' +
+            '<a class="emp-link" href="' + esc(url) + '" target="_blank" onclick="event.stopPropagation()">Google Maps ↗</a>' +
+          '</div>';
+      });
 
-      if(currentTrackingUser !== name || !timer){
-        if(timer) clearInterval(timer);
-        currentTrackingUser = name;
-        sendPing(name);
-        timer = setInterval(function(){ sendPing(name); }, PING_MS);
-      }
-    }
+      empListEl.innerHTML = html;
 
-    function stopTrack(userLabel){
-      if(timer){ clearInterval(timer); timer = null; }
-      currentTrackingUser = "";
-      badgeEl.textContent = "Tracker: OFF";
-      badgeEl.className = "badge off";
-      statusEl.textContent = userLabel ? ("Logout zalyavar tracker OFF: " + userLabel) : "Tracker OFF (Employee login chi vat).";
-    }
-
-    function loadRoute(name, quiet){
-      name = name || empSel.value;
-      if(!name) return;
-      var p = (dateSel.value || "").split("-");
-      var day = p.length === 3 ? (p[2] + "/" + p[1] + "/" + p[0]) : "";
-
-      fetch(WEB_APP_URL + "?action=getLiveTrail&name=" + encodeURIComponent(name) + "&t=" + Date.now(), {cache: "no-store"})
-        .then(function(r){ return r.json(); })
-        .then(function(data){
-          var pts = (data.points || []).map(function(x){
-            return {date: cleanDate(x.date), time: cleanTime(x.time), lat: Number(x.lat), lng: Number(x.lng)};
-          }).filter(function(x){ return !isNaN(x.lat) && !isNaN(x.lng); });
-
-          if(day){
-            pts = pts.filter(function(x){ return x.date === day; });
-          }
-
-          layer.clearLayers();
-          if(!pts.length){
-            stopsEl.innerHTML = day ? (day + " sathi data nahi.") : "Data nahi.";
-            return;
-          }
-
-          var latlngs = pts.map(function(x){ return [x.lat, x.lng]; });
-          if(latlngs.length > 1) L.polyline(latlngs, {color: "#2563eb", weight: 5}).addTo(layer);
-
-          var stops = [];
-          pts.forEach(function(pt){
-            var l = stops[stops.length - 1];
-            if(l && distM(l, pt) < 40){ l.to = pt.time; }
-            else stops.push({lat: pt.lat, lng: pt.lng, from: pt.time, to: pt.time});
-          });
-
-          stops.forEach(function(s, i){
-            var isStart = i === 0, isEnd = i === stops.length - 1;
-            var color = isEnd ? "#dc2626" : (isStart ? "#16a34a" : "#2563eb");
-            var tag = isStart ? "Login" : (isEnd ? "Logout/Latest" : "Stop " + (i + 1));
-            L.circleMarker([s.lat, s.lng], {
-              radius: (isStart || isEnd) ? 10 : 7,
-              color: "#fff", weight: 2, fillColor: color, fillOpacity: 1
-            }).bindPopup("<b>" + esc(tag) + "</b><br>" + esc(s.from) + (s.to !== s.from ? " - " + esc(s.to) : "")).addTo(layer);
-          });
-
-          stopsEl.innerHTML = stops.map(function(s, i){
-            var cls = i === stops.length - 1 ? "end" : (i === 0 ? "start" : "");
-            var tag = i === 0 ? " [Login]" : (i === stops.length - 1 ? " [Logout/Latest]" : "");
-            return '<div class="stop ' + cls + '"><b>' + (i + 1) + ". " + esc(s.from) + (s.to !== s.from ? " → " + esc(s.to) : "") + esc(tag) + '</b><br>' +
-              s.lat.toFixed(6) + ", " + s.lng.toFixed(6) + ' <a target="_blank" href="https://www.google.com/maps?q=' + s.lat + "," + s.lng + '">Maps</a></div>';
-          }).join("");
-
-          if(!quiet) map.fitBounds(latlngs, {padding: [35, 35], maxZoom: 17});
-        })
-        .catch(function(){
-          stopsEl.innerHTML = "Route load karta aala nahi.";
+      empListEl.querySelectorAll(".emp-card").forEach(function(card) {
+        card.addEventListener("click", function() {
+          focusedName = card.getAttribute("data-name") || "";
+          renderSidebarAndMarkers();
+          renderRoutes();
         });
+      });
     }
 
-    function syncFromLoginState(){
-      var active = localStorage.getItem(ACTIVE_KEY) === "1";
-      var storedUser = (localStorage.getItem(USER_KEY) || "").trim();
-      var qUser = (new URLSearchParams(location.search).get("user") || "").trim();
-      var targetUser = storedUser || qUser;
+    async function loadAllLive() {
+      if (isLoading) return;
+      isLoading = true;
+      try {
+        var res = await fetch(WEB_APP_URL + "?action=getActiveLiveMap&t=" + Date.now(), { cache: "no-store" });
+        var data = await res.json();
+        activeEmployees = Array.isArray(data.employees) ? data.employees : [];
 
-      if(targetUser && NAMES.indexOf(targetUser) !== -1){
-        empSel.value = targetUser;
-      }
+        // Jar focused employee logout zala asel tar All var ya
+        if (focusedName && !activeEmployees.some(function(e) { return normName(e.name) === normName(focusedName); })) {
+          focusedName = "";
+        }
 
-      if(active && storedUser){
-        startTrack(storedUser);
-        if(lastLoadedUser !== storedUser){
-          lastLoadedUser = storedUser;
-          loadRoute(storedUser, false);
-        }
-      } else {
-        stopTrack(storedUser);
-        if(targetUser && lastLoadedUser !== targetUser){
-          lastLoadedUser = targetUser;
-          loadRoute(targetUser, false);
-        }
+        renderSidebarAndMarkers();
+        await renderRoutes();
+        document.getElementById("updated").textContent = "Updated: " + new Date().toLocaleTimeString("en-IN");
+      } catch (e) {
+        document.getElementById("empList").innerHTML = '<div class="empty">Live data load karta aala nahi.</div>';
+      } finally {
+        isLoading = false;
       }
     }
 
-    empSel.innerHTML = '<option value="">-- Employee --</option>' +
-      NAMES.map(function(n){ return '<option value="' + esc(n) + '">' + esc(n) + "</option>"; }).join("");
-
-    var now = new Date();
-    dateSel.value = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
-
-    empSel.onchange = function(){
-      if(empSel.value){
-        lastLoadedUser = empSel.value;
-        loadRoute(empSel.value, false);
-      }
-    };
-    dateSel.onchange = function(){
-      if(empSel.value) loadRoute(empSel.value, false);
-    };
-    document.getElementById("btnRoute").onclick = function(){
-      loadRoute(empSel.value, false);
-    };
-
-    window.addEventListener("storage", function(e){
-      if(e.key === ACTIVE_KEY || e.key === USER_KEY){
-        syncFromLoginState();
-      }
+    document.getElementById("btnRefresh").addEventListener("click", function() {
+      firstFit = true;
+      loadAllLive();
     });
 
-    setInterval(syncFromLoginState, 3000);
-    syncFromLoginState();
+    document.getElementById("btnAll").addEventListener("click", function() {
+      focusedName = "";
+      firstFit = true;
+      renderSidebarAndMarkers();
+      renderRoutes();
+    });
+
+    loadAllLive();
+    setInterval(loadAllLive, REFRESH_MS);
   </script>
 </body>
 </html>
