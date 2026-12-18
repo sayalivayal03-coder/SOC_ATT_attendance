@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Live Logged-In Employees Map - Shree Om Construction</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     *{box-sizing:border-box}
@@ -96,9 +97,12 @@
     let firstFit = true, loading = false, trailName = "";
 
     function esc(s) {
-      return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
-        return { "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[c];
-      });
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">")
+        .replace(/"/g, """)
+        .replace(/'/g, "'");
     }
     function colorFor(name) {
       let h = 0;
