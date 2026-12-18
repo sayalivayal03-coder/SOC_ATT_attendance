@@ -104,13 +104,20 @@
       min-height: 24px;
       word-break: break-word;
     }
+    #loginTimeInfo {
+      margin-top: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1a365d;
+      min-height: 18px;
+    }
   </style>
 </head>
 <body>
   <div class="card">
     <img src="https://lh3.googleusercontent.com/d/1ol3Nw0KMQFcyMzdU6TGfS9OpNooxtDBg" alt="Shree Om Construction Logo" class="logo" />
 
-    <div class="header-title">Attendance System</div>
+    <div class="header-title">Attendance Sheet</div>
 
     <label for="employeeName"><strong>Select Employee Name:</strong></label>
     <div class="name-row">
@@ -144,6 +151,7 @@
     </div>
 
     <div id="status">Starting system...</div>
+    <div id="loginTimeInfo"></div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
@@ -154,26 +162,52 @@
     const MATCH_LIMIT = 0.50;
 
     // Uniform Days: 1 = Monday, 4 = Thursday, 6 = Saturday
-    // (बुधवारी टेस्टिंगसाठी 3 ठेवला आहे; प्रत्यक्ष वापरासाठी [1, 4, 6] करा)
     const UNIFORM_DAYS = [1, 3, 4, 6];
 
     let modelsLoaded = false;
     let isProcessing = false;
     let cachedLocation = null;
 
-    // Body guide animation state
     let guideAnimFrame = null;
     let guideHideTimer = null;
-    let guideProgress = 1;
-    let guideColor = "#4ade80";
-    let guideVisible = true;
+    let guideProgress = 0;
+    let guideColor = "#22c55e";
+    let guideVisible = false;
     let bodyOutlinePoints = null;
 
     const empSelect = document.getElementById("employeeName");
     const video = document.getElementById("video");
     const statusBox = document.getElementById("status");
+    const loginTimeBox = document.getElementById("loginTimeInfo");
     const guideCanvas = document.getElementById("guideOverlay");
     const tinyOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
+
+    function formatNowTime() {
+      return new Date().toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true
+      });
+    }
+
+    function saveAndShowTime(name, resolvedType) {
+      const nowTime = formatNowTime();
+      try {
+        localStorage.setItem("soc_last_user", name);
+        if (resolvedType === "Clock In") {
+          localStorage.setItem("soc_login_time_" + name, nowTime);
+          loginTimeBox.innerText = "Login Time: " + nowTime;
+        } else {
+          const loginTime = localStorage.getItem("soc_login_time_" + name);
+          loginTimeBox.innerText = loginTime
+            ? "Login Time: " + loginTime + " | Logout Time: " + nowTime
+            : "Logout Time: " + nowTime;
+        }
+      } catch (_) {
+        loginTimeBox.innerText = resolvedType + " Time: " + nowTime;
+      }
+    }
 
     function syncTrackingState(name, resolvedType) {
       try {
@@ -285,7 +319,7 @@
       const count = Math.max(2, Math.floor(bodyOutlinePoints.length * clamped));
 
       ctx.save();
-      ctx.strokeStyle = color || "#4ade80";
+      ctx.strokeStyle = color || "#22c55e";
       ctx.lineWidth = 4.5;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
@@ -304,7 +338,7 @@
       ctx.restore();
     }
 
-    function startBodyGuideAnimation(color = "#22c55e", durationMs = 1400) {
+    function startBodyGuideAnimation(color = "#22c55e", durationMs = 1500) {
       cancelAnimationFrame(guideAnimFrame);
       clearTimeout(guideHideTimer);
 
@@ -334,20 +368,19 @@
       drawFaceGuide(guideColor, 1);
 
       guideHideTimer = setTimeout(() => {
-        guideVisible = false;
-        guideProgress = 0;
-        drawFaceGuide(guideColor, 0);
+        clearBodyGuide();
       }, hideAfterMs);
     }
 
-    function resetBodyGuide(color = "#4ade80", showOutline = true) {
+    function clearBodyGuide() {
       cancelAnimationFrame(guideAnimFrame);
       clearTimeout(guideHideTimer);
 
-      guideColor = color;
-      guideVisible = showOutline;
-      guideProgress = showOutline ? 1 : 0;
-      drawFaceGuide(guideColor, guideProgress);
+      guideVisible = false;
+      guideProgress = 0;
+      if (guideCanvas) {
+        guideCanvas.getContext("2d").clearRect(0, 0, guideCanvas.width, guideCanvas.height);
+      }
     }
 
     function showStatus(msg, color) {
@@ -396,7 +429,7 @@
     }
 
     window.addEventListener("load", async function () {
-      resetBodyGuide("#4ade80", true);
+      clearBodyGuide();
       showStatus("Starting camera and face models...", "#d35400");
       warmUpLocation();
       await Promise.all([startCamera(), loadFaceModels()]);
@@ -427,7 +460,7 @@
         });
         video.srcObject = stream;
       } catch (err) {
-        resetBodyGuide("#ef4444", true);
+        clearBodyGuide();
         showStatus("❌ Unable to start camera. Please allow camera permission.", "red");
       }
     }
@@ -444,7 +477,7 @@
         ]);
         modelsLoaded = true;
       } catch (e) {
-        resetBodyGuide("#ef4444", true);
+        clearBodyGuide();
         showStatus("❌ Failed to load face models. Please check your internet connection.", "red");
       }
     }
@@ -499,7 +532,7 @@
       }
 
       if (!detection) {
-        resetBodyGuide("#ef4444", true);
+        clearBodyGuide();
         showStatus("⚠️ Face not clearly visible! Look straight ahead and select your name again.", "red");
         return null;
       }
@@ -539,10 +572,15 @@
     function onEmployeeSelected() {
       const name = empSelect ? empSelect.value.trim() : "";
       if (!name) {
-        resetBodyGuide("#4ade80", true);
+        loginTimeBox.innerText = "";
+        clearBodyGuide();
         showStatus("✅ Ready! Please select your name.", "green");
         return;
       }
+      try {
+        const savedLogin = localStorage.getItem("soc_login_time_" + name);
+        loginTimeBox.innerText = savedLogin ? "Last Login Time: " + savedLogin : "";
+      } catch (_) {}
       if (isProcessing) return;
       runInstantAttendance(name);
     }
@@ -551,12 +589,13 @@
       if (isProcessing) return;
       isProcessing = true;
 
-      startBodyGuideAnimation("#22c55e", 1400);
+      // Start drawing green body outline when employee selects name
+      startBodyGuideAnimation("#22c55e", 1500);
       showStatus("⚡ Verifying '" + name + "'...", "#2980b9");
 
       try {
         if (!WEB_APP_URL) {
-          resetBodyGuide("#ef4444", true);
+          clearBodyGuide();
           showStatus("❌ Please add the Apps Script /exec URL in the code.", "red");
           return;
         }
@@ -593,9 +632,10 @@
             })
           });
           syncTrackingState(name, resolvedType);
+          saveAndShowTime(name, resolvedType);
 
           if (resolvedType === "Clock Out") {
-            resetBodyGuide("#4ade80", false);
+            clearBodyGuide();
           } else {
             finishBodyGuideAnimation("#22c55e", 700);
           }
@@ -608,7 +648,7 @@
         const distance = getFaceDistance(savedDescriptor, liveData.descriptor);
 
         if (distance > MATCH_LIMIT) {
-          resetBodyGuide("#ef4444", true);
+          clearBodyGuide();
           showStatus("❌ Face does not match '" + name + "'!", "red");
           return;
         }
@@ -621,16 +661,17 @@
           })
         });
         syncTrackingState(name, resolvedType);
+        saveAndShowTime(name, resolvedType);
 
         if (resolvedType === "Clock Out") {
-          resetBodyGuide("#4ade80", false);
+          clearBodyGuide();
         } else {
           finishBodyGuideAnimation("#22c55e", 700);
         }
 
         showStatus("✅ " + name + " — " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
       } catch (error) {
-        resetBodyGuide("#ef4444", true);
+        clearBodyGuide();
         showStatus("❌ " + error.message, "red");
       } finally {
         isProcessing = false;
