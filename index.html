@@ -148,10 +148,14 @@
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw-jIXV6DTkVh_6VcxVjz6X7BhM13B79_OPPA0NmRarBSMRt_rlQk2b8V9kEFiOIUeI/exec";
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyJvnBPbpawGsbWTamZ_-lUIbTi7eJz0UlklIV5fdpyO45hlG490sGycavat33LKAFN/exec";
     const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
     const ADMIN_EMAIL = "misexce.shreeomconstruction@gmail.com";
     const MATCH_LIMIT = 0.50;
+
+    // Uniform Days: 1 = Monday, 4 = Thursday, 6 = Saturday
+    // (बुधवारी टेस्टिंगसाठी 3 ठेवला आहे; प्रत्यक्ष वापरासाठी [1, 4, 6] करा)
+    const UNIFORM_DAYS = [1, 3, 4, 6];
 
     let modelsLoaded = false;
     let isProcessing = false;
@@ -162,6 +166,65 @@
     const statusBox = document.getElementById("status");
     const guideCanvas = document.getElementById("guideOverlay");
     const tinyOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
+
+    function isUniformDayToday() {
+      const day = new Date().getDay(); // 0=Sun, 1=Mon, ..., 4=Thu, ..., 6=Sat
+      return UNIFORM_DAYS.includes(day);
+    }
+
+    function detectUniformFromVideo() {
+      if (!video || video.readyState < 2) return false;
+
+      const c = document.createElement("canvas");
+      c.width = 160;
+      c.height = 120;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(video, 0, 0, c.width, c.height);
+
+      // खांद्यापासून खालचा पूर्ण भाग (x: 15% ते 85%, y: 55% ते 98%) तपासणे
+      const startX = Math.floor(c.width * 0.15);
+      const startY = Math.floor(c.height * 0.55);
+      const w = Math.floor(c.width * 0.70);
+      const h = Math.floor(c.height * 0.43);
+
+      const img = ctx.getImageData(startX, startY, w, h).data;
+      let totalPixels = 0;
+      let darkShirtPixels = 0;
+      let orangeLogoPixels = 0;
+
+      for (let i = 0; i < img.length; i += 4) {
+        const r = img[i];
+        const g = img[i + 1];
+        const b = img[i + 2];
+        totalPixels++;
+
+        const brightness = (r + g + b) / 3;
+        if (brightness < 85) {
+          darkShirtPixels++;
+        }
+
+        // ऑरेंज लोगोचा रंग तपासणे
+        if (r > 140 && g > 40 && g < 155 && b < 85 && (r - b) > 75) {
+          orangeLogoPixels++;
+        }
+      }
+
+      if (totalPixels === 0) return false;
+      const darkRatio = darkShirtPixels / totalPixels;
+      const hasOrangeAccent = orangeLogoPixels >= 5;
+
+      return hasOrangeAccent || darkRatio >= 0.35;
+    }
+
+    function getUniformDetails() {
+      if (!isUniformDayToday()) {
+        return { flag: "N", label: "No" };
+      }
+      const worn = detectUniformFromVideo();
+      return worn
+        ? { flag: "U", label: "You wear uniform" }
+        : { flag: "N", label: "No" };
+    }
 
     function drawFaceGuide(color) {
       if (!guideCanvas) return;
@@ -293,9 +356,10 @@
       return new Promise((resolve, reject) => {
         if (cachedLocation) {
           resolve(cachedLocation);
+          return;
         }
         if (!navigator.geolocation) {
-          if (!cachedLocation) reject(new Error("Location (GPS) is not available on this device."));
+          reject(new Error("Location (GPS) is not available on this device."));
           return;
         }
         navigator.geolocation.getCurrentPosition(
@@ -305,10 +369,9 @@
               lng: pos.coords.longitude.toFixed(6)
             };
             cachedLocation = loc;
-            if (!cachedLocation) resolve(loc);
+            resolve(loc);
           },
           (err) => {
-            if (cachedLocation) return;
             if (err && err.code === 1) {
               reject(new Error("Location permission denied. Please allow Location access."));
             } else if (err && err.code === 2) {
@@ -405,12 +468,15 @@
 
         if (!liveData) return;
 
+        const uniformInfo = getUniformDetails();
+
         const payloadBase = {
           name: name,
           type: resolvedType,
           image: liveData.image,
           lat: loc.lat,
-          lng: loc.lng
+          lng: loc.lng,
+          uniformStatus: uniformInfo.flag
         };
 
         const faceJson = await faceRes.json();
@@ -424,7 +490,7 @@
               ...payloadBase
             })
           });
-          showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful!", "green");
+          showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
           return;
         }
 
@@ -443,7 +509,7 @@
             ...payloadBase
           })
         });
-        showStatus("✅ " + name + " — " + resolvedType + " successful!", "green");
+        showStatus("✅ " + name + " — " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
       } catch (error) {
         showStatus("❌ " + error.message, "red");
       } finally {
