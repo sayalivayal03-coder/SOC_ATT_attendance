@@ -59,6 +59,12 @@
     .person-marker{display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-88%);cursor:pointer}
     .person-tag{margin-top:2px;background:#0f172a;color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.3)}
     .leaflet-tooltip.tt{font-size:11px;font-weight:700;padding:2px 6px}
+    .trv{display:inline-block;margin-top:5px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px}
+    .trv.at{background:#dcfce7;color:#166534}.trv.go{background:#dbeafe;color:#1e40af}.trv.stop{background:#fef3c7;color:#92400e}.trv.out{background:#e2e8f0;color:#334155}
+    .live-pin{width:22px;height:22px;border-radius:50%;background:#dc2626;border:3px solid #fff;box-shadow:0 0 0 0 rgba(220,38,38,.6);animation:lp 1.5s infinite;transform:translate(-50%,-50%)}
+    @keyframes lp{0%{box-shadow:0 0 0 0 rgba(220,38,38,.6)}70%{box-shadow:0 0 0 16px rgba(220,38,38,0)}100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}}
+    .place-pin{font-size:22px;transform:translate(-50%,-60%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+    .arrive-pin{background:#16a34a;color:#fff;font-size:11px;font-weight:800;padding:3px 7px;border-radius:999px;white-space:nowrap;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transform:translate(-50%,-130%)}
     #errBar{display:none;background:#dc2626;color:#fff;padding:8px 14px;font-size:13px;font-weight:700}
     @media (max-width:900px){
       .kpis{grid-template-columns:repeat(2,1fr)}
@@ -84,6 +90,7 @@
       <button type="button" id="btnFit" class="btn">Show All</button>
       <button type="button" id="btnRefresh" class="btn">Refresh Now</button>
       <label class="chk"><input type="checkbox" id="allTimes" /> Times on map</label>
+      <label class="chk"><input type="checkbox" id="followLive" checked /> Follow live</label>
     </div>
   </div>
   <div class="kpis">
@@ -95,7 +102,7 @@
   <div class="container">
     <div class="mapwrap">
       <div id="map"></div>
-      <div class="legend"><i style="background:#16a34a"></i>Clock In &nbsp; <i style="background:#2563eb"></i>On the way &nbsp; <i style="background:#dc2626"></i>Latest / Clock Out</div>
+      <div class="legend"><i style="background:#16a34a"></i>Clock In &nbsp; <i style="background:#2563eb"></i>On the way &nbsp; <i style="background:#dc2626"></i>Live / Clock Out &nbsp; 🏢 Office</div>
     </div>
     <div class="sidebar">
       <div id="trailBox"></div>
@@ -120,7 +127,7 @@
     // ======================= SETTINGS =======================
     // /exec URL of the NEW "SOC Live Tracking" Apps Script project (NOT the attendance one)
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycby7kv6kUWAnhC8MFmizBuLSy8ufqZ-YIjB3YSC6ubcEAngZJbP-1-CcQritNGs3nQye/exec";
-    const AUTO_REFRESH_MS = 15000;
+    const AUTO_REFRESH_MS = 10000;   // live refresh every 10 s
     const STOP_MERGE_M = 30;   // consecutive points closer than this = one stop
     const FALLBACK_NAMES = [
       "Ammer Sayyed","Ankita Nipane","Arun kharat","Bhagyashri Velhal","Bhumika Surve",
@@ -141,7 +148,37 @@
 
     const markers = new Map();          // key -> live person marker
     const liveByKey = new Map();        // key -> live employee object
+    const placesLayer = L.layerGroup().addTo(map);
     const trailLayer = L.layerGroup().addTo(map);
+    let placesSig = "";
+    function drawPlaces(places) {
+      const sig = JSON.stringify(places || []);
+      if (sig === placesSig) return;
+      placesSig = sig; placesLayer.clearLayers();
+      (places || []).forEach(pl => {
+        L.circle([pl.lat, pl.lng], { radius: pl.radius, color: "#16a34a", weight: 2, fillColor: "#22c55e", fillOpacity: 0.08, dashArray: "5 6" }).addTo(placesLayer);
+        L.marker([pl.lat, pl.lng], { icon: L.divIcon({ className: "", html: '<div class="place-pin">🏢</div>', iconSize: [0, 0] }), zIndexOffset: -100 })
+          .bindTooltip(pl.name + " (" + pl.radius + " m)", { className: "tt" }).addTo(placesLayer);
+      });
+    }
+    function kmText(m) { return m == null ? "" : (m < 1000 ? m + " m" : (m / 1000).toFixed(1) + " km"); }
+    // travel / arrival badge
+    function travelHtml(tv, active) {
+      if (!tv) return "";
+      let h = "";
+      if (active) {
+        if (tv.status === "AT_PLACE") h = '<span class="trv at">🏢 At ' + esc(tv.placeName) + (tv.arrivedTime && tv.arrivedPlace === tv.placeName ? ' · since ' + esc(tv.arrivedTime) : '') + '</span>';
+        else if (tv.status === "TRAVELLING") h = '<span class="trv go">🚗 Travelling ' + tv.speedKmh + ' km/h · ' + kmText(tv.distToOfficeM) + ' from office</span>';
+        else h = '<span class="trv stop">⏸ Stopped · ' + kmText(tv.distToOfficeM) + ' from office</span>';
+      }
+      if (tv.arrived && !(active && tv.status === "AT_PLACE" && tv.arrivedPlace === tv.placeName)) {
+        h += '<div class="emp-meta">✅ ' + (tv.startedInside ? 'Clocked in at ' : 'Arrived at ') + esc(tv.arrivedPlace) + ' ' + esc(tv.arrivedTime) +
+             (tv.leftTime ? ' · left ' + esc(tv.leftTime) : '') + '</div>';
+      } else if (!tv.arrived && !active) {
+        h += '<div class="emp-meta">Did not reach the office</div>';
+      }
+      return h;
+    }
     const trailEmp = document.getElementById("trailEmp"), trailDate = document.getElementById("trailDate"), trailBox = document.getElementById("trailBox");
 
     let ADMIN_KEY = "";
@@ -263,6 +300,7 @@
         document.getElementById("errBar").style.display = "none";
         today = data.today || today;
         if (Array.isArray(data.roster) && data.roster.length) rosterNames = data.roster.map(normName);
+        drawPlaces(data.places);
 
         const list = (data.employees || []).map(e => Object.assign({}, e, { name: normName(e.name), lat: Number(e.lat), lng: Number(e.lng) }))
           .filter(e => e.name && !isNaN(e.lat) && !isNaN(e.lng));
@@ -280,7 +318,8 @@
           const sel = keyOf(trailName) === k;
           const label = emp.live ? "Live" : (emp.hasPing ? "Stale" : "Clock-In only");
           const popup = "<b>" + esc(emp.name) + "</b><br>Status: Logged in (" + label + ")<br>Login: " + esc(emp.loginTime) +
-            "<br>Last seen: " + esc(emp.time) + " (" + esc(agoText(emp.minutesAgo)) + ")<br><a href='" + esc(gmaps(emp.lat, emp.lng)) + "' target='_blank'>Google Maps</a>";
+            "<br>Last seen: " + esc(emp.time) + " (" + esc(agoText(emp.minutesAgo)) + ")<br>" + travelHtml(emp.travel, true) +
+            "<br><a href='" + esc(gmaps(emp.lat, emp.lng)) + "' target='_blank'>Google Maps</a>";
           let mk = markers.get(k);
           if (mk) { mk.setLatLng([pLat, pLng]); mk.setIcon(personIcon(emp.name, sel)); mk.setPopupContent(popup); }
           else {
@@ -293,6 +332,7 @@
             '<div class="emp-meta">🟢 Clock In ' + (emp.oldSession ? esc(emp.date) + ' ' : '') + esc(emp.loginTime) + ' · ' + (emp.pointCount || 0) + ' points</div>' +
             (emp.oldSession ? '<div class="emp-meta stale">⚠️ Clock Out not done since ' + esc(emp.date) + '</div>' : '') +
             '<div class="emp-meta' + (emp.live ? "" : " stale") + '">🕒 Last seen ' + esc(emp.time) + ' (' + esc(agoText(emp.minutesAgo)) + ')</div>' +
+            travelHtml(emp.travel, true) + '<br>' +
             '<a class="emp-link" href="' + esc(gmaps(emp.lat, emp.lng)) + '" target="_blank" onclick="event.stopPropagation()">Google Maps ↗</a></div>';
         });
         markers.forEach((mk, k) => { if (!seen.has(k)) { map.removeLayer(mk); markers.delete(k); } });
@@ -302,6 +342,7 @@
           '<div class="emp-card out" data-name="' + esc(o.name) + '" data-date="' + esc(o.date) + '">' +
           '<div class="emp-top"><div class="emp-name">' + esc(o.name) + '</div><span class="tag out">Clocked out</span></div>' +
           '<div class="emp-meta">🟢 ' + esc(o.loginTime) + ' → 🔴 ' + esc(o.logoutTime) + '</div>' +
+          travelHtml(o.travel, false) +
           '</div>').join("")
           : '<div class="emp-meta">No one has logged out yet today.</div>';
 
@@ -426,6 +467,19 @@
 
       const first = pts[0], last = pts[pts.length - 1];
       const lastSes = sessions.length ? sessions[sessions.length - 1] : null;
+      const tv = lastSes ? lastSes.travel : null;
+      // office arrival marker
+      sessions.forEach(se => {
+        const t = se.travel;
+        if (t && t.arrived && !t.startedInside && t.arrivedLat != null) {
+          L.marker([t.arrivedLat, t.arrivedLng], { icon: L.divIcon({ className: "", html: '<div class="arrive-pin">🏢 Arrived ' + esc(t.arrivedTime) + '</div>', iconSize: [0, 0] }), zIndexOffset: 900 }).addTo(trailLayer);
+        }
+      });
+      // pulsing live marker on the current position
+      if (activeToday) {
+        L.marker([last.lat, last.lng], { icon: L.divIcon({ className: "", html: '<div class="live-pin"></div>', iconSize: [0, 0] }), zIndexOffset: 1000 })
+          .bindTooltip("📍 " + name + " · live " + last.time, { permanent: true, direction: "right", offset: [12, 0], className: "tt" }).addTo(trailLayer);
+      }
       let statusLine;
       if (activeToday) statusLine = '<div class="emp-meta" style="color:#166534;font-weight:700;">🟢 Still clocked in · last location ' + esc(last.time) + ' (' + esc(agoText(live.minutesAgo)) + ')</div>';
       else if (lastSes && lastSes.status === "NO_CLOCK_OUT") statusLine = '<div class="emp-meta" style="color:#991b1b;font-weight:700;">🔴 Clock Out not done for this day · last location ' + esc(last.time) + '</div>';
@@ -443,7 +497,11 @@
           '<div><b>Distance</b>' + (totalM / 1000).toFixed(2) + ' km</div>' +
           '<div><b>Live points</b>' + trackCount + '</div>' +
           '<div><b>Sessions</b>' + Math.max(1, bySession.size) + '</div>' +
+          (tv ? '<div><b>Office arrival</b>' + (tv.arrived ? esc(tv.arrivedTime) + (tv.startedInside ? ' (at Clock In)' : '') : 'Not yet') + '</div>' +
+                '<div><b>' + (activeToday ? 'Now from office' : 'End from office') + '</b>' + kmText(tv.distToOfficeM) + '</div>' : '') +
         '</div>' +
+        (tv ? '<div>' + travelHtml(tv, activeToday) + '</div>' : '') +
+        (activeToday && lastSes && lastSes.currentAddress ? '<div class="emp-meta addr">📍 Now near: ' + esc(lastSes.currentAddress) + '</div>' : '') +
         (trackCount === 0 ? '<div class="emp-meta stale">ℹ️ No live points: tracking was not running (page closed, permission not given, or day before this system). Only Clock In / Clock Out are shown.</div>' : '') +
         '<div style="margin-top:8px">' +
         stops.map((s, i) => {
@@ -457,6 +515,9 @@
         const ll = pts.map(p => [p.lat, p.lng]);
         if (ll.length === 1) map.setView(ll[0], 17);
         else map.fitBounds(ll, { padding: [50, 50], maxZoom: 17 });
+      } else if (activeToday && document.getElementById("followLive").checked) {
+        // follow the moving employee: keep the zoom, re-center only if they leave the visible area
+        if (!map.getBounds().pad(-0.15).contains([last.lat, last.lng])) map.panTo([last.lat, last.lng], { animate: true });
       }
     }
 
