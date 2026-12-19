@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Live Employees Map &amp; Route History - Shree Om Construction</title>
+  <title>Live Employee Tracking - Shree Om Construction</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
   <style>
@@ -60,7 +60,9 @@
     .person-tag{margin-top:2px;background:#0f172a;color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.3)}
     .leaflet-tooltip.tt{font-size:11px;font-weight:700;padding:2px 6px}
     .trv{display:inline-block;margin-top:5px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px}
-    .trv.at{background:#dcfce7;color:#166534}.trv.go{background:#dbeafe;color:#1e40af}.trv.stop{background:#fef3c7;color:#92400e}.trv.out{background:#e2e8f0;color:#334155}
+    .trv.at{background:#dcfce7;color:#166534}.trv.home{background:#ede9fe;color:#5b21b6}.trv.go{background:#dbeafe;color:#1e40af}.trv.stop{background:#fef3c7;color:#92400e}.trv.out{background:#e2e8f0;color:#334155}
+    .emp-id{font-size:10px;color:#64748b;font-weight:600}
+    .gbtn{display:inline-block;margin-top:6px;padding:7px 10px;border-radius:8px;background:#1a73e8;color:#fff;font-size:12px;font-weight:700;text-decoration:none}
     .live-pin{width:22px;height:22px;border-radius:50%;background:#dc2626;border:3px solid #fff;box-shadow:0 0 0 0 rgba(220,38,38,.6);animation:lp 1.5s infinite;transform:translate(-50%,-50%)}
     @keyframes lp{0%{box-shadow:0 0 0 0 rgba(220,38,38,.6)}70%{box-shadow:0 0 0 16px rgba(220,38,38,0)}100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}}
     .place-pin{font-size:22px;transform:translate(-50%,-60%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
@@ -94,7 +96,7 @@
     </div>
   </div>
   <div class="kpis">
-    <div class="kpi"><div class="kpi-label">Roster Employees</div><div id="kpiRoster" class="kpi-val">0</div><div class="kpi-sub">From Employees sheet</div></div>
+    <div class="kpi"><div class="kpi-label">🏢 At Office / 🚗 Travelling</div><div class="kpi-val"><span id="kpiOffice">0</span> / <span id="kpiTravel">0</span></div><div class="kpi-sub">Based on GPS</div></div>
     <div class="kpi"><div class="kpi-label">Logged In Now</div><div id="kpiLoggedIn" class="kpi-val">0</div><div class="kpi-sub">Clock Out pending</div></div>
     <div class="kpi"><div class="kpi-label">Live Ping (≤ 5 min)</div><div id="kpiLive" class="kpi-val">0</div><div class="kpi-sub">Attendance page open</div></div>
     <div class="kpi"><div class="kpi-label">Logged Out Today</div><div id="kpiOut" class="kpi-val">0</div><div class="kpi-sub">Clock Out done</div></div>
@@ -125,7 +127,7 @@
     }
 
     // ======================= SETTINGS =======================
-    // /exec URL of the tracking deployment (SOC_ATT_SYS project with LiveTracking.gs)
+    // Tracking web app (SOC_ATT_SYS project deployment with LiveTracking.gs)
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzlA6XjYAUB5Lsd-4HQdCuIBcYKOT23BPy_TWQI1aG-peJvNUC26r2Grqi0r7odV6I/exec";
     const AUTO_REFRESH_MS = 10000;   // live refresh every 10 s
     const STOP_MERGE_M = 30;   // consecutive points closer than this = one stop
@@ -168,8 +170,10 @@
       let h = "";
       if (active) {
         if (tv.status === "AT_PLACE") h = '<span class="trv at">🏢 At ' + esc(tv.placeName) + (tv.arrivedTime && tv.arrivedPlace === tv.placeName ? ' · since ' + esc(tv.arrivedTime) : '') + '</span>';
+        else if (tv.status === "AT_HOME") h = '<span class="trv home">🏠 At home / start point · ' + kmText(tv.distToOfficeM) + ' from office</span>';
         else if (tv.status === "TRAVELLING") h = '<span class="trv go">🚗 Travelling ' + tv.speedKmh + ' km/h · ' + kmText(tv.distToOfficeM) + ' from office</span>';
-        else h = '<span class="trv stop">⏸ Stopped · ' + kmText(tv.distToOfficeM) + ' from office</span>';
+        else h = '<span class="trv stop">📍 Somewhere else · ' + kmText(tv.distToOfficeM) + ' from office</span>';
+        if (tv.lastSource === "APP") h += ' <span class="emp-id">📱 background app</span>';
       }
       if (tv.arrived && !(active && tv.status === "AT_PLACE" && tv.arrivedPlace === tv.placeName)) {
         h += '<div class="emp-meta">✅ ' + (tv.startedInside ? 'Clocked in at ' : 'Arrived at ') + esc(tv.arrivedPlace) + ' ' + esc(tv.arrivedTime) +
@@ -223,6 +227,12 @@
     function durText(ms) { const m = Math.max(0, Math.round(ms / 60000)); return Math.floor(m / 60) + "h " + (m % 60) + "m"; }
     function agoText(m) { if (m === null || m === undefined) return ""; if (m < 1) return "just now"; if (m < 60) return m + " min ago"; return Math.floor(m / 60) + "h " + (m % 60) + "m ago"; }
     function gmaps(lat, lng) { return "https://www.google.com/maps?q=" + lat + "," + lng; }
+    function gmapsRoute(pts) {
+      if (pts.length < 2) return gmaps(pts[0].lat, pts[0].lng);
+      const o = pts[0], d = pts[pts.length - 1], mids = pts.slice(1, -1), way = [], step = Math.max(1, Math.ceil(mids.length / 8));
+      for (let i = 0; i < mids.length && way.length < 8; i += step) way.push(mids[i].lat + "," + mids[i].lng);
+      return "https://www.google.com/maps/dir/?api=1&origin=" + o.lat + "," + o.lng + "&destination=" + d.lat + "," + d.lng + (way.length ? "&waypoints=" + encodeURIComponent(way.join("|")) : "") + "&travelmode=driving";
+    }
 
     // ---------- API ----------
     async function apiGet(params) {
@@ -248,7 +258,6 @@
     function syncDropdown(names) {
       const merged = Array.from(new Map(names.map(n => [keyOf(n), normName(n)])).values()).filter(Boolean).sort((a, b) => a.localeCompare(b));
       const sig = merged.join("|");
-      document.getElementById("kpiRoster").innerText = String(merged.length);
       if (sig === rosterSig) return;
       if (document.activeElement === trailEmp) return;      // user is choosing — try next refresh
       rosterSig = sig;
@@ -328,7 +337,7 @@
             markers.set(k, mk);
           }
           html += '<div class="emp-card' + (sel ? " active" : "") + '" data-name="' + esc(emp.name) + '" data-date="' + esc(emp.date) + '">' +
-            '<div class="emp-top"><div class="emp-name">📍 ' + esc(emp.name) + '</div><span class="tag ' + (emp.live ? "live" : "stale") + '">' + label + '</span></div>' +
+            '<div class="emp-top"><div><div class="emp-name">📍 ' + esc(emp.name) + '</div><div class="emp-id">' + esc(emp.employeeId || "") + '</div></div><span class="tag ' + (emp.live ? "live" : "stale") + '">' + label + '</span></div>' +
             '<div class="emp-meta">🟢 Clock In ' + (emp.oldSession ? esc(emp.date) + ' ' : '') + esc(emp.loginTime) + ' · ' + (emp.pointCount || 0) + ' points</div>' +
             (emp.oldSession ? '<div class="emp-meta stale">⚠️ Clock Out not done since ' + esc(emp.date) + '</div>' : '') +
             '<div class="emp-meta' + (emp.live ? "" : " stale") + '">🕒 Last seen ' + esc(emp.time) + ' (' + esc(agoText(emp.minutesAgo)) + ')</div>' +
@@ -349,6 +358,8 @@
         document.getElementById("activeCount").innerText = "Active: " + seen.size;
         document.getElementById("kpiLoggedIn").innerText = String(seen.size);
         document.getElementById("kpiLive").innerText = String(liveCount);
+        document.getElementById("kpiOffice").innerText = String(list.filter(e => e.travel && e.travel.status === "AT_PLACE").length);
+        document.getElementById("kpiTravel").innerText = String(list.filter(e => e.travel && e.travel.status === "TRAVELLING").length);
         document.getElementById("kpiOut").innerText = String(outs.length);
         document.getElementById("updated").innerText = "Updated " + new Date().toLocaleTimeString("en-IN", { hour12: false });
         syncDropdown(rosterNames.concat(list.map(e => e.name), outs.map(o => o.name)));
@@ -407,13 +418,13 @@
           ts: Number(x.ts), time: String(x.time || ""), lat: Number(x.lat), lng: Number(x.lng),
           acc: x.acc, type: String(x.type || "TRACK"), sessionId: String(x.sessionId || ""), address: x.address || ""
         })).filter(x => !isNaN(x.lat) && !isNaN(x.lng) && x.ts).sort((a, b) => a.ts - b.ts);
-        drawRoute(name, day, pts, data.sessions || [], quiet);
+        drawRoute(name, day, pts, data.sessions || [], quiet, data.lastClockIn);
       } catch (err) {
         if (myReq === routeReq) trailBox.innerHTML = '<div class="emp-meta" style="color:#dc2626;font-weight:700;">' + esc(err.message) + '</div>';
       } finally { if (myReq === routeReq) btn.disabled = false; }
     }
 
-    function drawRoute(name, day, pts, sessions, quiet) {
+    function drawRoute(name, day, pts, sessions, quiet, lastClockIn) {
       trailLayer.clearLayers();
       routeMarkers = [];
       const live = liveByKey.get(keyOf(name));
@@ -421,7 +432,10 @@
 
       if (!pts.length) {
         trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">🛣️ ' + esc(name) + ' — ' + esc(day) + '</div>' +
-          '<div class="emp-meta">No Clock In or location points for this employee on this date.</div></div>';
+          '<div class="emp-meta">No Clock In on this date.</div>' +
+          (lastClockIn ? '<div class="emp-meta">Last Clock In found: <b>' + esc(lastClockIn.date) + ' ' + esc(lastClockIn.time) + '</b>' + (lastClockIn.open ? ' (still clocked in)' : '') +
+            '<br><button type="button" class="btn" id="btnGoDay" data-d="' + esc(lastClockIn.date) + '" style="margin-top:6px">Show that day</button></div>'
+            : '<div class="emp-meta">No Clock In found for this name in SOC_ATT_SYS.</div>') + '</div>';
         return;
       }
 
@@ -448,7 +462,7 @@
       stops.forEach((s, i) => {
         const isLast = i === lastIdx;
         let color = BLUE, big = false, tag = "Stop " + i;
-        if (s.kind === "login") { color = GREEN; big = true; tag = "Clock In"; }
+        if (s.kind === "login") { color = GREEN; big = true; tag = "Start (Clock In)"; }
         if (s.kind === "logout") { color = RED; big = isLast; tag = "Clock Out"; }
         if (isLast && s.kind !== "logout") { color = RED; big = true; tag = activeToday ? "Current location" : "Last location"; }
         if (isLast && s.kind === "login") tag = activeToday ? "Clock In (no live points yet)" : "Clock In (only point)";
@@ -503,6 +517,7 @@
         (tv ? '<div>' + travelHtml(tv, activeToday) + '</div>' : '') +
         (activeToday && lastSes && lastSes.currentAddress ? '<div class="emp-meta addr">📍 Now near: ' + esc(lastSes.currentAddress) + '</div>' : '') +
         (trackCount === 0 ? '<div class="emp-meta stale">ℹ️ No live points: tracking was not running (page closed, permission not given, or day before this system). Only Clock In / Clock Out are shown.</div>' : '') +
+        '<a class="gbtn" target="_blank" href="' + esc(gmapsRoute(pts)) + '">Open this route in Google Maps app ↗</a>' +
         '<div style="margin-top:8px">' +
         stops.map((s, i) => {
           const cls = s.color === GREEN ? " login" : (s.color === RED ? " latest" : "");
@@ -601,6 +616,8 @@
     document.getElementById("empList").addEventListener("click", onCardClick);
     document.getElementById("outList").addEventListener("click", onCardClick);
     trailBox.addEventListener("click", (e) => {
+      const go = e.target.closest("#btnGoDay");
+      if (go) { trailDate.value = dmyToInput(go.dataset.d); showTrail(trailName); return; }
       const all = e.target.closest(".all-item");
       if (all) { showTrail(all.dataset.name); return; }
       const st = e.target.closest(".stop[data-idx]");
