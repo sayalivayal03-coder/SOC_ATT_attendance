@@ -118,8 +118,8 @@
     }
 
     // ======================= SETTINGS =======================
-    // SAME /exec URL as your Attendance index.html (one Apps Script project)
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx2UMkNzGlG5Os70-OJZGqGqRMbu0nAoinr8Sh-HKTEJ3vCJrGrwFTZWe8yA4Rhonpn/exec";
+    // /exec URL of the NEW "SOC Live Tracking" Apps Script project (NOT the attendance one)
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycby7kv6kUWAnhC8MFmizBuLSy8ufqZ-YIjB3YSC6ubcEAngZJbP-1-CcQritNGs3nQye/exec";
     const AUTO_REFRESH_MS = 15000;
     const STOP_MERGE_M = 30;   // consecutive points closer than this = one stop
     const FALLBACK_NAMES = [
@@ -189,6 +189,7 @@
 
     // ---------- API ----------
     async function apiGet(params) {
+      if (WEB_APP_URL.indexOf("PASTE_") === 0) throw new Error("Setup needed: paste the Live Tracking Web App URL in WEB_APP_URL (live-map.html).");
             const qs = new URLSearchParams(Object.assign({}, params, { key: ADMIN_KEY, t: Date.now() }));
       const res = await fetch(WEB_APP_URL + "?" + qs.toString(), { cache: "no-store" });
       if (!res.ok) throw new Error("Server error " + res.status);
