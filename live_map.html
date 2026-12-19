@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Live Logged-In Employees Map - Shree Om Construction</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
   <style>
     *{box-sizing:border-box}
     body{margin:0;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#eef2f6;color:#1e293b}
@@ -43,10 +43,12 @@
     .stop.latest{border-left-color:#dc2626;background:#fef2f2}
     .person-marker{display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-88%);cursor:pointer}
     .person-tag{margin-top:2px;background:#0f172a;color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+    #errBar{display:none;background:#dc2626;color:#fff;padding:8px 14px;font-size:13px;font-weight:700}
     @media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.container{grid-template-columns:1fr;height:auto}#map{height:380px}}
   </style>
 </head>
 <body>
+  <div id="errBar"></div>
   <div class="topbar">
     <h1>🗺️ Live Employees Map</h1>
     <div class="controls">
@@ -63,7 +65,7 @@
   <div class="kpis">
     <div class="kpi"><div class="kpi-label">Roster Employees</div><div id="kpiRoster" class="kpi-val">18</div><div class="kpi-sub">Configured in map list</div></div>
     <div class="kpi"><div class="kpi-label">Logged In (Open)</div><div id="kpiLoggedIn" class="kpi-val">0</div><div class="kpi-sub">Clock Out pending</div></div>
-    <div class="kpi"><div class="kpi-label">Live Ping (≤ 5 min)</div><div id="kpiLive" class="kpi-val">0</div><div class="kpi-sub">Tab open & syncing</div></div>
+    <div class="kpi"><div class="kpi-label">Live Ping (≤ 5 min)</div><div id="kpiLive" class="kpi-val">0</div><div class="kpi-sub">Tab open and syncing</div></div>
     <div class="kpi"><div class="kpi-label">Stale / Clock-In Only</div><div id="kpiStale" class="kpi-val">0</div><div class="kpi-sub">Needs check or Clock Out</div></div>
   </div>
   <div class="container">
@@ -74,8 +76,19 @@
       <div id="empList">Loading live locations...</div>
     </div>
   </div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
   <script>
+    // Ek chuk zali tari kaay zala te var lal pattit disel
+    window.onerror = function (msg, src, line) {
+      var b = document.getElementById("errBar");
+      b.style.display = "block";
+      b.textContent = "Page error: " + msg + " (line " + line + ")";
+    };
+    if (typeof L === "undefined") {
+      throw new Error("Leaflet load zala nahi. Internet / ad-blocker check kara.");
+    }
+
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyeblCuL280tWaA9FDar75Rgzv1_u0aqQXBtEBNWnps_jQdDLbeI9tvftYn_xUEP50/exec";
     const AUTO_REFRESH_MS = 15000;
     const NAMES = [
@@ -96,14 +109,19 @@
     const trailLayer = L.layerGroup().addTo(map);
     let firstFit = true, loading = false, trailName = "";
 
+    // HTML-safe text (entity characters source madhe nahit, mhanun break hot nahi)
+    const AMP = String.fromCharCode(38);
+    const ESC_MAP = {
+      "&": AMP + "amp;",
+      "<": AMP + "lt;",
+      ">": AMP + "gt;",
+      '"': AMP + "quot;",
+      "'": AMP + "#39;"
+    };
     function esc(s) {
-      return String(s == null ? "" : s)
-        .replace(/&/g, "&")
-        .replace(/</g, "<")
-        .replace(/>/g, ">")
-        .replace(/"/g, """)
-        .replace(/'/g, "'");
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC_MAP[c]; });
     }
+
     function colorFor(name) {
       let h = 0;
       for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
@@ -268,7 +286,7 @@
         if (!pts.length) { trailBox.innerHTML = '<div class="emp-meta">Location data nahi.</div>'; return; }
         if (pts.length > 1) L.polyline(pts.map(x => [x.lat, x.lng]), { color: "#2563eb", weight: 4, opacity: 0.8 }).addTo(trailLayer);
         const cur = pts[pts.length - 1];
-        trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">🛣️ ' + esc(name) + ' — ' + esc(day) + ' (' + pts.length + ')</div>' +
+        trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">🛣️ ' + esc(name) + ' — ' + esc(day) + ' (' + pts.length + ' points)</div>' +
           '<div class="stop latest"><b>Latest: ' + esc(cur.time || "-") + '</b><br>' + cur.lat.toFixed(6) + ', ' + cur.lng.toFixed(6) + '</div></div>';
         if (!quiet) map.fitBounds(pts.map(x => [x.lat, x.lng]), { padding: [40, 40], maxZoom: 17 });
       } catch (err) { trailBox.innerHTML = '<div class="emp-meta" style="color:red;">' + esc(err.message) + '</div>'; }
