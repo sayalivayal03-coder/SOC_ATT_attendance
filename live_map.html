@@ -57,6 +57,7 @@
       <select id="trailEmp" class="sel"></select>
       <input type="date" id="trailDate" class="sel" />
       <button type="button" class="btn" onclick="showTrail()">Show Route</button>
+      <button type="button" class="btn" onclick="showAllRoutes()">All Routes</button>
       <button type="button" class="btn" onclick="clearTrail()">Clear</button>
       <button type="button" class="btn" onclick="fitAll()">Show All</button>
       <button type="button" class="btn" onclick="loadLiveMap()">Refresh Now</button>
@@ -107,7 +108,7 @@
     const markers = new Map();
     const latestEmpMap = new Map();
     const trailLayer = L.layerGroup().addTo(map);
-    let firstFit = true, loading = false, trailName = "";
+    let firstFit = true, loading = false, trailName = "", allRoutesMode = false;
 
     // HTML-safe text (entity characters source madhe nahit, mhanun break hot nahi)
     const AMP = String.fromCharCode(38);
@@ -122,7 +123,11 @@
       return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ESC_MAP[c]; });
     }
 
+    const PALETTE = ["#e6194b","#3cb44b","#4363d8","#f58231","#911eb4","#008080","#f032e6","#9a6324",
+      "#800000","#808000","#000075","#e6a700","#2f9e9e","#d6336c","#5f3dc4","#2b8a3e","#c2255c","#1971c2"];
     function colorFor(name) {
+      const idx = NAMES.indexOf(name);
+      if (idx >= 0) return PALETTE[idx % PALETTE.length];
       let h = 0;
       for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
       return COLORS[h % COLORS.length];
@@ -266,9 +271,9 @@
     const trailEmp = document.getElementById("trailEmp"), trailDate = document.getElementById("trailDate"), trailBox = document.getElementById("trailBox");
     syncDropdownOptions([]);
     (function(){ const n = new Date(); trailDate.value = n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0"); })();
-    trailDate.addEventListener("change", () => { if (trailName) showTrail(trailName); });
+    trailDate.addEventListener("change", () => { if (allRoutesMode) showAllRoutes(); else if (trailName) showTrail(trailName); });
     trailEmp.addEventListener("change", () => { if (trailEmp.value) showTrail(trailEmp.value); });
-    function clearTrail() { trailName = ""; trailLayer.clearLayers(); trailBox.innerHTML = ""; document.querySelectorAll(".emp-card.active").forEach(el => el.classList.remove("active")); }
+    function clearTrail() { allRoutesMode = false; trailName = ""; trailLayer.clearLayers(); trailBox.innerHTML = ""; document.querySelectorAll(".emp-card.active").forEach(el => el.classList.remove("active")); }
 
     function distM(a, b) {
       const R = 6371000, r = Math.PI / 180;
@@ -280,7 +285,9 @@
     async function showTrail(name, quiet, opts = {}) {
       name = (name || trailEmp.value || "").trim();
       if (!name) { trailBox.innerHTML = '<div class="emp-meta">Aadhi employee nivda.</div>'; return; }
+      allRoutesMode = false;
       trailName = name; trailEmp.value = name;
+      const lineCol = colorFor(name);
       if (!quiet) trailBox.innerHTML = '<div class="emp-meta">Route load hot ahe...</div>';
       try {
         const res = await fetch(WEB_APP_URL + "?action=getLiveTrail&name=" + encodeURIComponent(name) + "&t=" + Date.now(), { cache: "no-store" });
@@ -307,7 +314,7 @@
           else stops.push({ lat: pt.lat, lng: pt.lng, from: pt.time, to: pt.time });
         });
 
-        if (pts.length > 1) L.polyline(pts.map(x => [x.lat, x.lng]), { color: "#2563eb", weight: 5, opacity: 0.85 }).addTo(trailLayer);
+        if (pts.length > 1) L.polyline(pts.map(x => [x.lat, x.lng]), { color: lineCol, weight: 5, opacity: 0.9 }).addTo(trailLayer);
 
         const live = latestEmpMap.get(name);
         const stillLoggedIn = !!live;
@@ -341,6 +348,55 @@
       } catch (err) { trailBox.innerHTML = '<div class="emp-meta" style="color:red;">' + esc(err.message) + '</div>'; }
     }
 
+    async function showAllRoutes(quiet) {
+      allRoutesMode = true;
+      trailName = "";
+      if (!quiet) trailBox.innerHTML = '<div class="emp-meta">Sagle routes load hot ahet...</div>';
+      try {
+        const res = await fetch(WEB_APP_URL + "?action=getLiveTrail&t=" + Date.now(), { cache: "no-store" });
+        const data = await res.json();
+        const p = (trailDate.value || "").split("-");
+        const day = p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : "";
+
+        const byName = new Map();
+        (data.points || []).forEach(x => {
+          const d = normDate(x.date), t = String(x.time || "").trim();
+          const lat = Number(x.lat), lng = Number(x.lng);
+          const nm = String(x.name || "").trim();
+          if (!nm || isNaN(lat) || isNaN(lng)) return;
+          if (day && d !== day) return;
+          if (!byName.has(nm)) byName.set(nm, []);
+          byName.get(nm).push({ time: t, lat: lat, lng: lng, ts: parseTs(d, t) });
+        });
+
+        trailLayer.clearLayers();
+        if (byName.size === 0) {
+          trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">Sagle routes — ' + esc(day) + '</div><div class="emp-meta">Hya tarkhela konachich location data nahi.</div></div>';
+          return;
+        }
+
+        const allLatLngs = [];
+        let legend = "";
+        Array.from(byName.keys()).sort((a, b) => a.localeCompare(b)).forEach(nm => {
+          const pts = byName.get(nm).sort((a, b) => a.ts - b.ts);
+          const col = colorFor(nm);
+          const ll = pts.map(x => [x.lat, x.lng]);
+          ll.forEach(x => allLatLngs.push(x));
+          if (ll.length > 1) L.polyline(ll, { color: col, weight: 5, opacity: 0.9 }).addTo(trailLayer);
+          const first = pts[0], last = pts[pts.length - 1];
+          L.circleMarker([first.lat, first.lng], { radius: 8, color: "#fff", weight: 3, fillColor: col, fillOpacity: 1 })
+            .bindTooltip(nm + " login " + first.time).addTo(trailLayer);
+          L.circleMarker([last.lat, last.lng], { radius: 5, color: col, weight: 3, fillColor: "#fff", fillOpacity: 1 })
+            .bindTooltip(nm + " last " + last.time).addTo(trailLayer);
+          legend += '<div class="stop" style="border-left-color:' + col + ';"><b style="color:' + col + ';">● ' + esc(nm) + '</b><br>' +
+            esc(first.time) + ' → ' + esc(last.time) + ' (' + pts.length + ' points)</div>';
+        });
+
+        trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">🛣️ Sagle routes — ' + esc(day) + ' (' + byName.size + ' employees)</div>' + legend + '</div>';
+        if (!quiet && allLatLngs.length) map.fitBounds(allLatLngs, { padding: [40, 40], maxZoom: 16 });
+      } catch (err) { trailBox.innerHTML = '<div class="emp-meta" style="color:red;">' + esc(err.message) + '</div>'; }
+    }
+
     document.getElementById("empList").addEventListener("click", (e) => {
       const card = e.target.closest(".emp-card"); if (!card) return;
       const name = card.dataset.name, live = latestEmpMap.get(name);
@@ -350,7 +406,7 @@
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { map.invalidateSize(); loadLiveMap(); } });
     loadLiveMap();
     setInterval(loadLiveMap, AUTO_REFRESH_MS);
-    setInterval(() => { if (trailName) showTrail(trailName, true); }, AUTO_REFRESH_MS);
+    setInterval(() => { if (allRoutesMode) showAllRoutes(true); else if (trailName) showTrail(trailName, true); }, AUTO_REFRESH_MS);
   </script>
 </body>
 </html>
