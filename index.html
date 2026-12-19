@@ -3,682 +3,466 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Employee Attendance & Face Verification - Shree Om Construction</title>
+  <meta name="theme-color" content="#1a365d" />
+  <title>Employee Attendance - Shree Om Construction</title>
+  <link rel="icon" href="data:," />
   <style>
-    body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      text-align: center;
-      margin: 0;
-      padding: 20px;
-      background: linear-gradient(135deg, #f0f4ff, #e6ecff);
-      color: #2c3e50;
-    }
-    .card {
-      max-width: 440px;
-      margin: 20px auto;
-      background: #ffffff;
-      padding: 24px;
-      border-radius: 14px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-    }
-    .logo {
-      display: block;
-      max-width: 260px;
-      width: 100%;
-      height: auto;
-      margin: 0 auto 14px;
-      object-fit: contain;
-    }
-    .header-title {
-      margin-bottom: 14px;
-      font-weight: 700;
-      font-size: 20px;
-      color: #1a365d;
-    }
-    .name-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      margin-top: 8px;
-      margin-bottom: 14px;
-    }
-    select {
-      flex: 1;
-      min-width: 0;
-      padding: 11px;
-      font-size: 15px;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      background-color: #f8fafc;
-    }
-    .btn-help {
-      padding: 11px 14px;
-      font-size: 14px;
-      font-weight: 700;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      background-color: #f59e0b;
-      color: #1e293b;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .btn-help:hover {
-      background-color: #d97706;
-      color: #ffffff;
-    }
-    .camera-wrapper {
-      position: relative;
-      width: 100%;
-      max-width: 360px;
-      height: 260px;
-      margin: 0 auto;
-      border-radius: 12px;
-      border: 2px solid #cbd5e1;
-      background: #0f172a;
-      overflow: hidden;
-    }
-    video {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transform: scaleX(-1);
-      display: block;
-    }
-    #guideOverlay {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 2;
-      pointer-events: none;
-      display: block;
-    }
-    #status {
-      margin-top: 16px;
-      font-weight: 600;
-      font-size: 14px;
-      min-height: 24px;
-      word-break: break-word;
-    }
-    #loginTimeInfo {
-      margin-top: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      color: #1a365d;
-      min-height: 18px;
-    }
+    html,body{margin:0;height:100%;overflow:hidden;background:#eef2ff}
+    #attFrame{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
   </style>
 </head>
 <body>
-  <div class="card">
-    <img src="https://lh3.googleusercontent.com/d/1ol3Nw0KMQFcyMzdU6TGfS9OpNooxtDBg" alt="Shree Om Construction Logo" class="logo" />
-
-    <div class="header-title">Attendance Sheet</div>
-
-    <label for="employeeName"><strong>Select Employee Name:</strong></label>
-    <div class="name-row">
-      <select id="employeeName" onchange="onEmployeeSelected()">
-        <option value="">-- Select Name --</option>
-        <option value="Ammer Sayyed">Ammer Sayyed</option>
-        <option value="Ankita Nipane">Ankita Nipane</option>
-        <option value="Arun kharat">Arun kharat</option>
-        <option value="Bhagyashri Velhal">Bhagyashri Velhal</option>
-        <option value="Bhumika Surve">Bhumika Surve</option>
-        <option value="Gayatri Salunke">Gayatri Salunke</option>
-        <option value="Pranav Adagale">Pranav Adagale</option>
-        <option value="Purushottam Musmade">Purushottam Musmade</option>
-        <option value="Ravi Janwade">Ravi Janwade</option>
-        <option value="Sayali Wayal">Sayali Wayal</option>
-        <option value="Sayyed Faiyaz">Sayyed Faiyaz</option>
-        <option value="Shahebaz Khan">Shahebaz Khan</option>
-        <option value="Shahidafridi Pinitod">Shahidafridi Pinitod</option>
-        <option value="Snehal Vanage">Snehal Vanage</option>
-        <option value="Tanay Jadhav">Tanay Jadhav</option>
-        <option value="Toufik  Sayyad">Toufik  Sayyad</option>
-        <option value="Vikas Dolse">Vikas Dolse</option>
-        <option value="Vikas Hiranwale">Vikas Hiranwale</option>
-      </select>
-      <button type="button" class="btn-help" onclick="sendHelpMail()">Help</button>
-    </div>
-
-    <div class="camera-wrapper">
-      <video id="video" autoplay playsinline muted></video>
-      <canvas id="guideOverlay" width="360" height="260"></canvas>
-    </div>
-
-    <div id="status">Starting system...</div>
-    <div id="loginTimeInfo"></div>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <!--
+    SHREE OM CONSTRUCTION — Attendance + Live Location Tracking
+    Your attendance page (index.html) runs UNCHANGED inside this frame.
+    This page only adds work-hours location tracking around it:
+      after Clock In  → notice + location permission → tracking ON, camera off
+      after Clock Out → last location saved → tracking OFF
+    Employees open THIS page (live-attendance.html) instead of index.html.
+  -->
+  <iframe id="attFrame" title="Attendance" allow="camera; microphone; geolocation"></iframe>
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycby7kv6kUWAnhC8MFmizBuLSy8ufqZ-YIjB3YSC6ubcEAngZJbP-1-CcQritNGs3nQye/exec";
-    const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights";
-    const ADMIN_EMAIL = "misexce.shreeomconstruction@gmail.com";
-    const MATCH_LIMIT = 0.50;
-
-    // Uniform Days: 1 = Monday, 4 = Thursday, 6 = Saturday
-    const UNIFORM_DAYS = [1, 3, 4, 6];
-
-    let modelsLoaded = false;
-    let isProcessing = false;
-    let cachedLocation = null;
-
-    let guideAnimFrame = null;
-    let guideHideTimer = null;
-    let guideProgress = 0;
-    let guideColor = "#22c55e";
-    let guideVisible = false;
-    let bodyOutlinePoints = null;
-
-    const empSelect = document.getElementById("employeeName");
-    const video = document.getElementById("video");
-    const statusBox = document.getElementById("status");
-    const loginTimeBox = document.getElementById("loginTimeInfo");
-    const guideCanvas = document.getElementById("guideOverlay");
-    const tinyOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
-
-    function formatNowTime() {
-      return new Date().toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: true
-      });
-    }
-
-    function saveAndShowTime(name, resolvedType) {
-      const nowTime = formatNowTime();
-      try {
-        localStorage.setItem("soc_last_user", name);
-        if (resolvedType === "Clock In") {
-          localStorage.setItem("soc_login_time_" + name, nowTime);
-          loginTimeBox.innerText = "Login Time: " + nowTime;
-        } else {
-          const loginTime = localStorage.getItem("soc_login_time_" + name);
-          loginTimeBox.innerText = loginTime
-            ? "Login Time: " + loginTime + " | Logout Time: " + nowTime
-            : "Logout Time: " + nowTime;
-        }
-      } catch (_) {
-        loginTimeBox.innerText = resolvedType + " Time: " + nowTime;
-      }
-    }
-
-    function syncTrackingState(name, resolvedType) {
-      try {
-        const isClockOut = resolvedType === "Clock Out";
-        localStorage.setItem("soc_tracking_active", isClockOut ? "0" : "1");
-        localStorage.setItem("soc_tracking_user", name);
-      } catch (_) {}
-    }
-
-    function isUniformDayToday() {
-      const day = new Date().getDay();
-      return UNIFORM_DAYS.includes(day);
-    }
-
-    function detectUniformFromVideo() {
-      if (!video || video.readyState < 2) return false;
-
-      const c = document.createElement("canvas");
-      c.width = 160;
-      c.height = 120;
-      const ctx = c.getContext("2d");
-      ctx.drawImage(video, 0, 0, c.width, c.height);
-
-      const startX = Math.floor(c.width * 0.15);
-      const startY = Math.floor(c.height * 0.55);
-      const w = Math.floor(c.width * 0.70);
-      const h = Math.floor(c.height * 0.43);
-
-      const img = ctx.getImageData(startX, startY, w, h).data;
-      let totalPixels = 0;
-      let darkShirtPixels = 0;
-      let orangeLogoPixels = 0;
-
-      for (let i = 0; i < img.length; i += 4) {
-        const r = img[i];
-        const g = img[i + 1];
-        const b = img[i + 2];
-        totalPixels++;
-
-        const brightness = (r + g + b) / 3;
-        if (brightness < 85) {
-          darkShirtPixels++;
-        }
-
-        if (r > 140 && g > 40 && g < 155 && b < 85 && (r - b) > 75) {
-          orangeLogoPixels++;
-        }
-      }
-
-      if (totalPixels === 0) return false;
-      const darkRatio = darkShirtPixels / totalPixels;
-      const hasOrangeAccent = orangeLogoPixels >= 5;
-
-      return hasOrangeAccent || darkRatio >= 0.35;
-    }
-
-    function getUniformDetails() {
-      if (!isUniformDayToday()) {
-        return { flag: "N", label: "No" };
-      }
-      const worn = detectUniformFromVideo();
-      return worn
-        ? { flag: "U", label: "You wear uniform" }
-        : { flag: "N", label: "No" };
-    }
-
-    function getBodyOutlinePoints(w, h) {
-      const pts = [];
-      const segments = [
-        [0.50, 0.11, 0.38, 0.11, 0.35, 0.22, 0.35, 0.35],
-        [0.35, 0.35, 0.35, 0.48, 0.41, 0.56, 0.45, 0.60],
-        [0.45, 0.60, 0.45, 0.63, 0.45, 0.64, 0.45, 0.66],
-        [0.45, 0.66, 0.26, 0.70, 0.15, 0.80, 0.12, 0.96],
-        [0.12, 0.96, 0.38, 0.96, 0.62, 0.96, 0.88, 0.96],
-        [0.88, 0.96, 0.85, 0.80, 0.74, 0.70, 0.55, 0.66],
-        [0.55, 0.66, 0.55, 0.64, 0.55, 0.63, 0.55, 0.60],
-        [0.55, 0.60, 0.59, 0.56, 0.65, 0.48, 0.65, 0.35],
-        [0.65, 0.35, 0.65, 0.22, 0.62, 0.11, 0.50, 0.11]
-      ];
-
-      const steps = 28;
-      segments.forEach(([x0, y0, cx1, cy1, cx2, cy2, x1, y1], segIdx) => {
-        for (let i = 0; i <= steps; i++) {
-          if (segIdx > 0 && i === 0) continue;
-          const t = i / steps;
-          const mt = 1 - t;
-          const x = (mt * mt * mt * x0 + 3 * mt * mt * t * cx1 + 3 * mt * t * t * cx2 + t * t * t * x1) * w;
-          const y = (mt * mt * mt * y0 + 3 * mt * mt * t * cy1 + 3 * mt * t * t * cy2 + t * t * t * y1) * h;
-          pts.push([x, y]);
-        }
-      });
-      return pts;
-    }
-
-    function drawFaceGuide(color, progress = 1) {
-      if (!guideCanvas) return;
-      const ctx = guideCanvas.getContext("2d");
-      const w = guideCanvas.width;
-      const h = guideCanvas.height;
-
-      ctx.clearRect(0, 0, w, h);
-      if (!guideVisible || progress <= 0) return;
-
-      if (!bodyOutlinePoints) {
-        bodyOutlinePoints = getBodyOutlinePoints(w, h);
-      }
-
-      const clamped = Math.max(0, Math.min(1, progress));
-      const count = Math.max(2, Math.floor(bodyOutlinePoints.length * clamped));
-
-      ctx.save();
-      ctx.strokeStyle = color || "#22c55e";
-      ctx.lineWidth = 4.5;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.setLineDash([]);
-      ctx.lineDashOffset = 0;
-
-      ctx.beginPath();
-      ctx.moveTo(bodyOutlinePoints[0][0], bodyOutlinePoints[0][1]);
-      for (let i = 1; i < count; i++) {
-        ctx.lineTo(bodyOutlinePoints[i][0], bodyOutlinePoints[i][1]);
-      }
-      if (clamped >= 0.999) {
-        ctx.closePath();
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    function startBodyGuideAnimation(color = "#22c55e", durationMs = 1500) {
-      cancelAnimationFrame(guideAnimFrame);
-      clearTimeout(guideHideTimer);
-
-      guideVisible = true;
-      guideColor = color;
-      guideProgress = 0;
-
-      const startTime = performance.now();
-      function step(now) {
-        const elapsed = now - startTime;
-        guideProgress = Math.min(1, elapsed / durationMs);
-        drawFaceGuide(guideColor, guideProgress);
-        if (guideProgress < 1) {
-          guideAnimFrame = requestAnimationFrame(step);
-        }
-      }
-      guideAnimFrame = requestAnimationFrame(step);
-    }
-
-    function finishBodyGuideAnimation(color = "#22c55e", hideAfterMs = 700) {
-      cancelAnimationFrame(guideAnimFrame);
-      clearTimeout(guideHideTimer);
-
-      guideVisible = true;
-      guideColor = color;
-      guideProgress = 1;
-      drawFaceGuide(guideColor, 1);
-
-      guideHideTimer = setTimeout(() => {
-        clearBodyGuide();
-      }, hideAfterMs);
-    }
-
-    function clearBodyGuide() {
-      cancelAnimationFrame(guideAnimFrame);
-      clearTimeout(guideHideTimer);
-
-      guideVisible = false;
-      guideProgress = 0;
-      if (guideCanvas) {
-        guideCanvas.getContext("2d").clearRect(0, 0, guideCanvas.width, guideCanvas.height);
-      }
-    }
-
-    function showStatus(msg, color) {
-      statusBox.innerText = msg;
-      statusBox.style.color = color || "#2c3e50";
-    }
-
-    async function sendHelpMail() {
-      const selectedEmployee = empSelect.value.trim();
-      if (!selectedEmployee) {
-        showStatus("⚠️ Please select an employee name first and then click Help.", "red");
-        return;
-      }
-
-      showStatus("📩 Sending Profile Reset Approval email for '" + selectedEmployee + "'...", "#d97706");
-
-      try {
-        await fetch(WEB_APP_URL, {
-          method: "POST",
-          body: JSON.stringify({
-            action: "requestEmployeeResetHelp",
-            requestType: "Profile Image Reset",
-            employeeName: selectedEmployee,
-            adminEmail: ADMIN_EMAIL,
-            requestedAt: new Date().toLocaleString("en-IN")
-          })
-        });
-        showStatus("✅ Approval email for '" + selectedEmployee + "' sent to (" + ADMIN_EMAIL + ").", "green");
-      } catch (err) {
-        showStatus("❌ Failed to send Help email: " + err.message, "red");
-      }
-    }
-
-    function warmUpLocation() {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          cachedLocation = {
-            lat: pos.coords.latitude.toFixed(6),
-            lng: pos.coords.longitude.toFixed(6)
-          };
-        },
-        () => {},
-        { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
-      );
-    }
-
-    window.addEventListener("load", async function () {
-      clearBodyGuide();
-      showStatus("Starting camera and face models...", "#d35400");
-      warmUpLocation();
-      await Promise.all([startCamera(), loadFaceModels()]);
-
-      if (!modelsLoaded) return;
-
-      const params = new URLSearchParams(window.location.search);
-      const urlEmp = (params.get("emp") || "").trim();
-      if (urlEmp) {
-        const matchOption = Array.from(empSelect.options).find(
-          (opt) => opt.value.toLowerCase() === urlEmp.toLowerCase()
-        );
-        if (matchOption) {
-          empSelect.value = matchOption.value;
-          runInstantAttendance(matchOption.value);
-          return;
-        }
-      }
-
-      showStatus("✅ Ready! Select your name.", "green");
-    });
-
-    async function startCamera() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } },
-          audio: false
-        });
-        video.srcObject = stream;
-      } catch (err) {
-        clearBodyGuide();
-        showStatus("❌ Unable to start camera. Please allow camera permission.", "red");
-      }
-    }
-
-    async function loadFaceModels() {
-      try {
-        if (typeof faceapi === "undefined") {
-          throw new Error("faceapi not loaded");
-        }
-        await Promise.all([
-          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-        ]);
-        modelsLoaded = true;
-      } catch (e) {
-        clearBodyGuide();
-        showStatus("❌ Failed to load face models. Please check your internet connection.", "red");
-      }
-    }
-
-    function getCurrentLocation() {
-      return new Promise((resolve, reject) => {
-        if (cachedLocation) {
-          resolve(cachedLocation);
-          return;
-        }
-        if (!navigator.geolocation) {
-          reject(new Error("Location (GPS) is not available on this device."));
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const loc = {
-              lat: pos.coords.latitude.toFixed(6),
-              lng: pos.coords.longitude.toFixed(6)
-            };
-            cachedLocation = loc;
-            resolve(loc);
-          },
-          (err) => {
-            if (err && err.code === 1) {
-              reject(new Error("Location permission denied. Please allow Location access."));
-            } else if (err && err.code === 2) {
-              reject(new Error("GPS / Location signal unavailable. Please turn on Location."));
-            } else {
-              reject(new Error("Location request timed out. Please select your name again."));
-            }
-          },
-          { enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 }
-        );
-      });
-    }
-
-    async function getLiveFaceData() {
-      if (!modelsLoaded) {
-        showStatus("⏳ Models are loading, please wait 2 seconds...", "#d35400");
-        return null;
-      }
-
-      let detection = null;
-      for (let i = 0; i < 3; i++) {
-        detection = await faceapi
-          .detectSingleFace(video, tinyOpts)
-          .withFaceLandmarks()
-          .withFaceDescriptor();
-        if (detection) break;
-        await new Promise((r) => setTimeout(r, 150));
-      }
-
-      if (!detection) {
-        clearBodyGuide();
-        showStatus("⚠️ Face not clearly visible! Look straight ahead and select your name again.", "red");
-        return null;
-      }
-
-      const canvas = document.createElement("canvas");
-      canvas.width = 200;
-      canvas.height = 150;
-      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-
-      const imageBase64 = canvas.toDataURL("image/jpeg", 0.4);
-
-      return {
-        descriptor: Array.from(detection.descriptor),
-        image: imageBase64
-      };
-    }
-
-    function getFaceDistance(desc1, desc2) {
-      let sum = 0;
-      for (let i = 0; i < desc1.length; i++) {
-        sum += Math.pow(desc1[i] - desc2[i], 2);
-      }
-      return Math.sqrt(sum);
-    }
-
-    async function detectNextTypeFromServer(name) {
-      try {
-        const res = await fetch(WEB_APP_URL + "?action=getStatus&name=" + encodeURIComponent(name));
-        const json = await res.json();
-        if (json && (json.nextType === "Clock Out" || json.hasOpenClockIn === true)) {
-          return "Clock Out";
-        }
-      } catch (_) {}
-      return "Clock In";
-    }
-
-    function onEmployeeSelected() {
-      const name = empSelect ? empSelect.value.trim() : "";
-      if (!name) {
-        loginTimeBox.innerText = "";
-        clearBodyGuide();
-        showStatus("✅ Ready! Please select your name.", "green");
-        return;
-      }
-      try {
-        const savedLogin = localStorage.getItem("soc_login_time_" + name);
-        loginTimeBox.innerText = savedLogin ? "Last Login Time: " + savedLogin : "";
-      } catch (_) {}
-      if (isProcessing) return;
-      runInstantAttendance(name);
-    }
-
-    async function runInstantAttendance(name) {
-      if (isProcessing) return;
-      isProcessing = true;
-
-      // Start drawing green body outline when employee selects name
-      startBodyGuideAnimation("#22c55e", 1500);
-      showStatus("⚡ Verifying '" + name + "'...", "#2980b9");
-
-      try {
-        if (!WEB_APP_URL) {
-          clearBodyGuide();
-          showStatus("❌ Please add the Apps Script /exec URL in the code.", "red");
-          return;
-        }
-
-        const [loc, liveData, resolvedType, faceRes] = await Promise.all([
-          getCurrentLocation(),
-          getLiveFaceData(),
-          detectNextTypeFromServer(name),
-          fetch(WEB_APP_URL + "?action=getFace&name=" + encodeURIComponent(name))
-        ]);
-
-        if (!liveData) return;
-
-        const uniformInfo = getUniformDetails();
-
-        const payloadBase = {
-          name: name,
-          type: resolvedType,
-          image: liveData.image,
-          lat: loc.lat,
-          lng: loc.lng,
-          uniformStatus: uniformInfo.flag
-        };
-
-        const faceJson = await faceRes.json();
-
-        if (!faceJson.exists) {
-          await fetch(WEB_APP_URL, {
-            method: "POST",
-            body: JSON.stringify({
-              action: "saveFaceAndAttendance",
-              descriptor: liveData.descriptor,
-              ...payloadBase
-            })
-          });
-          syncTrackingState(name, resolvedType);
-          saveAndShowTime(name, resolvedType);
-
-          if (resolvedType === "Clock Out") {
-            clearBodyGuide();
-          } else {
-            finishBodyGuideAnimation("#22c55e", 700);
-          }
-
-          showStatus("✅ " + name + " — Face saved & " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
-          return;
-        }
-
-        const savedDescriptor = JSON.parse(faceJson.descriptor);
-        const distance = getFaceDistance(savedDescriptor, liveData.descriptor);
-
-        if (distance > MATCH_LIMIT) {
-          clearBodyGuide();
-          showStatus("❌ Face does not match '" + name + "'!", "red");
-          return;
-        }
-
-        await fetch(WEB_APP_URL, {
-          method: "POST",
-          body: JSON.stringify({
-            action: "markAttendance",
-            ...payloadBase
-          })
-        });
-        syncTrackingState(name, resolvedType);
-        saveAndShowTime(name, resolvedType);
-
-        if (resolvedType === "Clock Out") {
-          clearBodyGuide();
-        } else {
-          finishBodyGuideAnimation("#22c55e", 700);
-        }
-
-        showStatus("✅ " + name + " — " + resolvedType + " successful! (" + uniformInfo.label + ")", "green");
-      } catch (error) {
-        clearBodyGuide();
-        showStatus("❌ " + error.message, "red");
-      } finally {
-        isProcessing = false;
-      }
-    }
+    // Load the attendance page; pass on ?emp=Name if present
+    document.getElementById("attFrame").src = "index.html" + location.search;
   </script>
-  <!-- Live location tracking add-on (starts after Clock In, stops after Clock Out) -->
-  <script src="live-tracker.js"></script>
+  <script>
+(function () {
+  "use strict";
+
+  // ======================= SETTINGS =======================
+  // /exec URL of the NEW "SOC Live Tracking" Apps Script project (NOT the attendance one)
+  var TRACKING_URL = "https://script.google.com/macros/s/AKfycby7kv6kUWAnhC8MFmizBuLSy8ufqZ-YIjB3YSC6ubcEAngZJbP-1-CcQritNGs3nQye/exec";
+  var TICK_MS = 30000;        // check every 30 seconds
+  var HEARTBEAT_MS = 120000;  // standing still: save at least every 2 minutes
+  var MOVE_M = 25;            // moved more than this → save a point (live movement)
+  var MOVE_MIN_GAP_MS = 10000;// while moving: at most one point every 10 seconds
+  var UPLOAD_GAP_MS = 20000;  // send to the server at most every 20 seconds (live delay ≈ 20–30 s)
+  var MAX_ACC_M = 100;        // ignore inaccurate GPS fixes
+  var TURN_CAMERA_OFF = true; // camera off while tracking (saves battery)
+  // ========================================================
+
+  var API = TRACKING_URL;
+  var frame = document.getElementById("attFrame");
+  function FW() { try { return frame.contentWindow; } catch (e) { return null; } }        // attendance window
+  function FD() { try { return frame.contentDocument; } catch (e) { return null; } }      // attendance document
+  function fEl(id) { var d = FD(); return d ? d.getElementById(id) : null; }
+  function fFn(n) { var w = FW(); return w && typeof w[n] === "function" ? w[n] : null; }
+  var K_SESSION = "soc_lt_session", K_QUEUE = "soc_lt_queue", K_PENDING_OUT = "soc_lt_pending_logout";
+
+  var session = null;          // {name, sessionId, date, clockIn, consented}
+  var watchId = null, tickTimer = null, camTimer = null, wakeLock = null;
+  var lastFix = null, lastQueued = null, flushing = false, savedCount = 0;
+  var clockOutMode = false;    // camera allowed (employee tapped Clock Out, or ?emp= link)
+  var lastPair = "", busy = false, lastUpload = 0, uploadTimer = null;
+
+  // ---------------- small helpers ----------------
+  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function raw(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+  function keyOf(s) { return String(s || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+  function nice(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
+  function hhmm(ts) { return new Date(ts).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }); }
+  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
+  function distM(a, b) {
+    var R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
+    var x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  function apiGet(params) {
+    params.t = Date.now();
+    var qs = Object.keys(params).map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); }).join("&");
+    return fetch(API + "?" + qs, { cache: "no-store" }).then(function (r) { return r.json(); });
+  }
+  function apiPost(body) {
+    return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  function getPos(opts) { return new Promise(function (res, rej) { navigator.geolocation.getCurrentPosition(res, rej, opts); }); }
+  function geoErr(err) {
+    if (err && err.code === 1) return "Location permission is blocked. Allow it: tap 🔒 next to the address → Permissions → Location → Allow, then reload this page. (iPhone: Settings → Privacy → Location Services → Safari Websites → While Using.)";
+    if (err && err.code === 2) return "Location is unavailable. Turn ON your phone's Location / GPS.";
+    if (err && err.code === 3) return "Location took too long. Move near a window or outside and try again.";
+    return "Could not get your location.";
+  }
+
+  // ---------------- UI (banner + notice) ----------------
+  var css = document.createElement("style");
+  css.textContent =
+    "#ltBar{position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#14532d;color:#fff;padding:10px 12px;font:600 13px 'Segoe UI',Arial,sans-serif;display:none;box-shadow:0 -4px 14px rgba(0,0,0,.25)}" +
+    "#ltBar .row{max-width:520px;margin:0 auto;display:flex;align-items:center;gap:10px}" +
+    "#ltBar .dot{width:12px;height:12px;border-radius:50%;background:#4ade80;flex:0 0 auto;animation:ltp 1.4s infinite}" +
+    "#ltBar.paused{background:#92400e}#ltBar.paused .dot{background:#fbbf24;animation:none}" +
+    "#ltBar.off{background:#334155}#ltBar.off .dot{background:#94a3b8;animation:none}" +
+    "#ltBar .txt{flex:1;text-align:left;line-height:1.35}#ltBar small{display:block;font-weight:400;opacity:.9;font-size:11px}" +
+    "#ltBar button{border:none;border-radius:8px;padding:9px 12px;font-weight:800;font-size:13px;cursor:pointer;background:#fff;color:#14532d;white-space:nowrap}" +
+    "@keyframes ltp{0%{box-shadow:0 0 0 0 rgba(74,222,128,.7)}70%{box-shadow:0 0 0 10px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}" +
+    "#ltModal{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;padding:16px}" +
+    "#ltModal .box{background:#fff;border-radius:14px;max-width:400px;width:100%;padding:20px;text-align:left;font:14px 'Segoe UI',Arial,sans-serif;color:#1e293b;box-shadow:0 10px 30px rgba(0,0,0,.3)}" +
+    "#ltModal h3{margin:0 0 8px;color:#1a365d;font-size:17px}#ltModal ul{padding-left:18px;margin:8px 0;line-height:1.5}" +
+    "#ltModal .err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:8px;margin-top:8px;display:none;font-size:13px}" +
+    "#ltModal .btns{display:flex;gap:8px;margin-top:14px}#ltModal button{flex:1;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:14px;cursor:pointer}" +
+    "#ltAllow{background:#16a34a;color:#fff}#ltLater{background:#e2e8f0;color:#0f172a}" +
+    "";
+  document.head.appendChild(css);
+
+  var bar = document.createElement("div");
+  bar.id = "ltBar";
+  bar.innerHTML = '<div class="row"><span class="dot"></span><div class="txt"><span id="ltTitle"></span><small id="ltSub"></small></div><button type="button" id="ltBtn">Clock Out</button></div>';
+  document.body.appendChild(bar);
+
+  var modal = document.createElement("div");
+  modal.id = "ltModal";
+  modal.innerHTML = '<div class="box"><h3>📍 Work-hours location tracking</h3>' +
+    '<div id="ltWho"></div><ul>' +
+    '<li>Your location is recorded only from your <b>Clock In</b> until your <b>Clock Out</b>.</li>' +
+    '<li>It stops automatically when you Clock Out.</li>' +
+    '<li>Your route is visible to Shree Om Construction management.</li>' +
+    '<li>While travelling it updates live (about every 20–30 seconds).</li>' +
+    '<li><b>Keep this page open and the screen ON</b> (for example, phone on a holder while travelling). If the phone is locked, tracking pauses.</li>' +
+    '<li>A green bar at the bottom shows tracking is ON.</li></ul>' +
+    '<div id="ltErr" class="err"></div>' +
+    '<div class="btns"><button type="button" id="ltLater">Not now</button><button type="button" id="ltAllow">Allow &amp; Start</button></div></div>';
+  document.body.appendChild(modal);
+
+  var camOff = { style: {} };   // replaced by a real element inside the attendance page on load
+  function setupFrame() {
+    var d = FD(); if (!d || !d.body) return;
+    if (!d.getElementById("ltCamOffCss")) {
+      var st = d.createElement("style"); st.id = "ltCamOffCss";
+      st.textContent = "#ltCamOff{position:absolute;inset:0;z-index:3;display:none;align-items:center;justify-content:center;text-align:center;padding:16px;color:#e2e8f0;font:600 13px 'Segoe UI',Arial,sans-serif;background:#0f172a}body{padding-bottom:90px!important}";
+      d.head.appendChild(st);
+    }
+    var wrap = d.querySelector(".camera-wrapper");
+    var el = d.getElementById("ltCamOff");
+    if (!el && wrap) {
+      el = d.createElement("div"); el.id = "ltCamOff";
+      el.innerHTML = "📷 Camera is off to save battery while location tracking runs.<br><br>Tap <b>Clock Out</b> in the green bar when your work is finished.";
+      wrap.appendChild(el);
+    }
+    if (el) { el.style.display = camOff.style.display || "none"; camOff = el; }
+    // If the employee selects a name while the camera is off, start the camera first,
+    // then run the attendance page's own onEmployeeSelected() (face check unchanged).
+    d.addEventListener("change", function (e) {
+      var t = e.target;
+      if (!t || t.id !== "employeeName" || !t.value || !session || watchId === null || clockOutMode) return;
+      var v = fEl("video");
+      if (v && v.srcObject) return;
+      e.stopPropagation();
+      var chosen = t.value;
+      cameraOnForClockOut(true);
+      whenVideoReady(function () {
+        t.value = chosen;
+        var f = fFn("onEmployeeSelected"); try { if (f) f(); } catch (err) {}
+      });
+    }, true);
+  }
+  frame.addEventListener("load", setupFrame);
+  setupFrame();
+
+  var pendingStatus = null;   // status waiting for consent
+
+  function showBar(state, title, sub, btnText) {
+    bar.className = state === "on" ? "" : state;
+    bar.style.display = "block";
+    document.getElementById("ltTitle").textContent = title;
+    document.getElementById("ltSub").textContent = sub || "";
+    var b = document.getElementById("ltBtn");
+    b.style.display = btnText ? "inline-block" : "none";
+    b.textContent = btnText || "";
+  }
+  function hideBar() { bar.style.display = "none"; }
+  function refreshBar() {
+    if (!session || watchId === null) return;
+    var q = lsGet(K_QUEUE, []).length;
+    var sub = "Since Clock In " + session.clockIn + " · last saved " + (lastQueued ? hhmm(lastQueued.ts) : "—") +
+      (q ? " · " + q + " waiting for internet" : "");
+    showBar(bar.className === "paused" ? "paused" : "on", "Location tracking ON — " + nice(session.name), sub, clockOutMode ? "" : "Clock Out");
+  }
+
+  // ---------------- camera control ----------------
+  function attendanceBusy() {
+    var s = fEl("status"); var t = s ? s.innerText || "" : "";
+    return /Verifying|Starting|Models are loading/i.test(t);
+  }
+  function cameraOffIfAllowed() {
+    if (!TURN_CAMERA_OFF || !session || watchId === null || clockOutMode || attendanceBusy()) return;
+    var v = fEl("video");
+    if (v && v.srcObject) {
+      try { v.srcObject.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      v.srcObject = null;
+    }
+    camOff.style.display = "flex";
+  }
+  function cameraOnForClockOut(keepName) {
+    clockOutMode = true;
+    camOff.style.display = "none";
+    var v = fEl("video");
+    var sc = fFn("startCamera"); try { if (sc && !(v && v.srcObject)) sc(); } catch (e) {}
+    var sel = fEl("employeeName");
+    if (sel && !keepName) sel.value = "";
+    var ss = fFn("showStatus"); try { if (ss) ss(keepName ? "📷 Starting camera for face check..." : "📷 Camera ready. Select your name to Clock Out.", "#2563eb"); } catch (e) {}
+    try { FW().scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+    refreshBar();
+  }
+  function whenVideoReady(cb) {
+    var t0 = Date.now();
+    (function wait() {
+      var v = fEl("video");
+      if (v && v.srcObject && v.readyState >= 2) return setTimeout(cb, 800);   // short delay for exposure
+      if (Date.now() - t0 > 10000) return cb();
+      setTimeout(wait, 200);
+    })();
+  }
+  document.getElementById("ltBtn").addEventListener("click", function () {
+    if (!session) { if (pendingStatus) openConsent(pendingStatus); return; }
+    cameraOnForClockOut();
+  });
+
+  // ---------------- consent / permission ----------------
+  function openConsent(st) {
+    pendingStatus = st;
+    document.getElementById("ltWho").innerHTML = "<b>" + esc(nice(st.name)) + "</b> — Clock In " + esc(st.clockIn);
+    document.getElementById("ltErr").style.display = "none";
+    modal.style.display = "flex";
+  }
+  document.getElementById("ltLater").addEventListener("click", function () {
+    modal.style.display = "none";
+    showBar("off", "Location tracking is not running", "Tap Start to begin. Your manager will see Clock In only.", "Start");
+  });
+  document.getElementById("ltAllow").addEventListener("click", function () {
+    var st = pendingStatus; if (!st) return;
+    var errBox = document.getElementById("ltErr");
+    if (!window.isSecureContext || !navigator.geolocation) {
+      errBox.textContent = "Location needs a secure (https) page and a browser with GPS support."; errBox.style.display = "block"; return;
+    }
+    var btn = this; btn.disabled = true; btn.textContent = "Getting location...";
+    getPos({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }).then(function (pos) {
+      modal.style.display = "none";
+      startTracking(st, true);
+      onFix(pos);
+      queuePoint(lastFix);
+    }).catch(function (err) {
+      errBox.textContent = geoErr(err); errBox.style.display = "block";
+      showBar("paused", "Location tracking could not start", geoErr(err), "Start");
+    }).then(function () { btn.disabled = false; btn.textContent = "Allow & Start"; });
+  });
+
+  // ---------------- tracking ----------------
+  function startTracking(st, consented) {
+    stopWatch();
+    pendingStatus = null;
+    session = { name: st.name, sessionId: st.sessionId, date: st.date, clockIn: st.clockIn, consented: !!consented };
+    lsSet(K_SESSION, session);
+    savedCount = 0;
+    watchId = navigator.geolocation.watchPosition(onFix, onWatchErr, { enableHighAccuracy: true, maximumAge: 15000, timeout: 60000 });
+    tickTimer = setInterval(tick, TICK_MS);
+    camTimer = setInterval(cameraOffIfAllowed, 2000);
+    requestWakeLock();
+    refreshBar();
+    cameraOffIfAllowed();
+    flushQueue();
+  }
+
+  function stopWatch() {
+    if (watchId !== null) { try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; }
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+    if (camTimer) { clearInterval(camTimer); camTimer = null; }
+    releaseWakeLock();
+  }
+
+  function onFix(pos) {
+    var c = pos.coords;
+    lastFix = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, ts: Date.now() };
+    if (bar.className === "paused" && session) bar.className = "";
+    // live movement: save a point as soon as the employee has moved, not only once a minute
+    if (session && watchId !== null && lastFix.acc <= MAX_ACC_M && lastQueued &&
+        distM(lastQueued, lastFix) >= MOVE_M && lastFix.ts - lastQueued.ts >= MOVE_MIN_GAP_MS) {
+      queuePoint(lastFix);
+    }
+  }
+  function onWatchErr(err) {
+    if (!session) return;
+    if (err.code === 1) showBar("paused", "Tracking paused — location permission turned off", geoErr(err), clockOutMode ? "" : "Clock Out");
+    else if (err.code === 2) showBar("paused", "Tracking paused — no GPS signal", "Turn ON Location / GPS.", clockOutMode ? "" : "Clock Out");
+  }
+
+  function tick() {
+    if (!session) return;
+    var now = Date.now();
+    if (lastFix && now - lastFix.ts < 120000 && lastFix.acc <= MAX_ACC_M) {
+      var moved = lastQueued ? distM(lastQueued, lastFix) : Infinity;
+      var since = lastQueued ? now - lastQueued.ts : Infinity;
+      if (moved >= MOVE_M || since >= HEARTBEAT_MS) queuePoint(lastFix);
+    } else if (!lastFix || now - lastFix.ts >= 180000) {
+      showBar("paused", "Waiting for GPS…", "Keep this page open. Location will resume automatically.", clockOutMode ? "" : "Clock Out");
+    }
+    flushQueue();
+    refreshBar();
+  }
+
+  function queuePoint(f) {
+    if (!f || !session) return;
+    var q = lsGet(K_QUEUE, []);
+    q.push({ lat: +f.lat.toFixed(7), lng: +f.lng.toFixed(7), acc: Math.round(f.acc || 0), ts: f.ts });
+    lsSet(K_QUEUE, q.slice(-5000));
+    lastQueued = { lat: f.lat, lng: f.lng, ts: f.ts };
+    uploadSoon();
+  }
+
+  // upload at most every UPLOAD_GAP_MS so many employees travelling at once don't overload the script
+  function uploadSoon() {
+    var wait = UPLOAD_GAP_MS - (Date.now() - lastUpload);
+    if (wait <= 0) { flushQueue(); return; }
+    if (!uploadTimer) uploadTimer = setTimeout(function () { uploadTimer = null; flushQueue(); }, wait);
+  }
+
+  function flushQueue() {
+    if (flushing || !session) return Promise.resolve();
+    var q = lsGet(K_QUEUE, []);
+    if (!q.length) return Promise.resolve();
+    flushing = true;
+    lastUpload = Date.now();
+    var batch = q.slice(0, 200), s = session;
+    return apiPost({ action: "liveTracking", name: s.name, sessionId: s.sessionId, points: batch }).then(function (r) {
+      if (!r || !r.ok) return;
+      lsSet(K_QUEUE, lsGet(K_QUEUE, []).slice(batch.length));
+      savedCount += r.saved || 0;
+      if (r.stop) {
+        flushing = false;
+        if (r.reason === "closed") return finishClockOut();
+        endLocal(r.reason === "stale" ? "Your Clock In is older than today. Please Clock Out and Clock In again." : "Tracking stopped (not clocked in).");
+        return;
+      }
+      if (lsGet(K_QUEUE, []).length) setTimeout(flushQueue, 400);
+    }).catch(function () { /* offline: kept in queue */ }).then(function () { flushing = false; refreshBar(); });
+  }
+
+  // ---------------- Clock Out ----------------
+  function finishClockOut() {
+    if (!session) return Promise.resolve();
+    var s = session;
+    stopWatch();
+    showBar("off", "Saving your last location…", nice(s.name), "");
+    return getPos({ enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }).then(function (p) {
+      return { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, ts: Date.now() };
+    }).catch(function () { return lastFix; }).then(function (fin) {
+      var body = { action: "liveTracking", name: s.name, sessionId: s.sessionId, points: lsGet(K_QUEUE, []), logout: fin || { ts: Date.now() } };
+      lsSet(K_PENDING_OUT, { body: body, tries: 0 });
+      lsDel(K_QUEUE); lsDel(K_SESSION);
+      session = null; lastFix = null; lastQueued = null; clockOutMode = false;
+      camOff.style.display = "none";
+      return sendPendingLogout().then(function (done) {
+        showBar("off", done ? "Location tracking stopped" : "Location tracking stopped on this phone",
+          done ? "Last location saved. Nothing more is recorded." : "Last location will upload when internet is back.", "");
+        setTimeout(hideBar, 15000);
+      });
+    });
+  }
+
+  function sendPendingLogout() {
+    var p = lsGet(K_PENDING_OUT, null);
+    if (!p) return Promise.resolve(true);
+    return apiPost(p.body).then(function (r) {
+      if (r && r.ok && !r.stillOpen) { lsDel(K_PENDING_OUT); return true; }
+      if (r && r.ok && r.stillOpen) {            // Clock Out not in the sheet yet: retry a few times
+        p.tries = (p.tries || 0) + 1;
+        if (p.tries >= 10) { lsDel(K_PENDING_OUT); return true; }
+        lsSet(K_PENDING_OUT, p);
+      }
+      return false;
+    }).catch(function () { return false; });
+  }
+
+  function endLocal(text) {
+    stopWatch();
+    session = null; lsDel(K_SESSION); lsDel(K_QUEUE);
+    clockOutMode = false; camOff.style.display = "none";
+    try { var sc = fFn("startCamera"), v = fEl("video"); if (sc && v && !v.srcObject) sc(); } catch (e) {}
+    showBar("off", "Location tracking is off", text, "");
+    setTimeout(hideBar, 15000);
+  }
+
+  // ---------------- react to attendance Clock In / Clock Out ----------------
+  function onClockIn(name) {
+    if (busy) return;
+    clockOutMode = false;                      // Clock In finished: camera may switch off once tracking runs
+    if (session && keyOf(session.name) === keyOf(name) && watchId !== null) return;   // already tracking
+    busy = true;
+    if (session) endLocal("Another employee clocked in on this device.");
+    // give the attendance POST a moment, then confirm with the sheet
+    setTimeout(function () {
+      apiGet({ action: "getTrackStatus", name: name }).then(function (st) {
+        if (st && st.ok && st.clockedIn && st.trackable) openConsent(st);
+      }).catch(function () {}).then(function () { busy = false; });
+    }, 1500);
+  }
+
+  function onClockOut(name) {
+    if (session && keyOf(session.name) === keyOf(name)) finishClockOut();
+  }
+
+  function pollAttendance() {
+    var pair = raw("soc_tracking_active") + "|" + raw("soc_tracking_user");
+    if (pair === lastPair) return;
+    lastPair = pair;
+    var active = raw("soc_tracking_active"), user = raw("soc_tracking_user");
+    if (!user) return;
+    if (active === "1") onClockIn(user);
+    else if (active === "0") onClockOut(user);
+  }
+
+  // ---------------- resume after reload ----------------
+  function resume() {
+    lastPair = raw("soc_tracking_active") + "|" + raw("soc_tracking_user");
+    if (new URLSearchParams(location.search).get("emp")) clockOutMode = true;   // ?emp= link runs attendance at once: keep camera
+
+    sendPendingLogout();
+    var saved = lsGet(K_SESSION, null);
+    var active = raw("soc_tracking_active"), user = raw("soc_tracking_user");
+    var name = saved ? saved.name : (active === "1" ? user : "");
+    if (!name) return;
+
+    apiGet({ action: "getTrackStatus", name: name }).then(function (st) {
+      if (!st || !st.ok) return;
+      if (saved) {
+        if (st.clockedIn && st.trackable && st.sessionId === saved.sessionId) {
+          if (saved.consented) startTracking(st, true); else openConsent(st);
+        } else if (!st.clockedIn && st.sessionId === saved.sessionId) {
+          session = saved; finishClockOut();      // clocked out while the page was closed: save last point
+        } else {
+          lsDel(K_SESSION); lsDel(K_QUEUE);
+          if (st.clockedIn && st.trackable) openConsent(st);   // a newer Clock In: ask again for that session
+        }
+      } else if (st.clockedIn && st.trackable) {
+        openConsent(st);                         // clocked in before this script was installed
+      }
+    }).catch(function () {
+      if (saved && saved.consented) startTracking(saved, true);   // offline: keep recording, upload later
+    });
+  }
+
+  window.addEventListener("online", function () { sendPendingLogout(); flushQueue(); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible") return;
+    sendPendingLogout();
+    if (session && watchId !== null) {
+      requestWakeLock();
+      getPos({ enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }).then(onFix).catch(function () {});
+      flushQueue();
+    }
+  });
+
+  // ---------------- keep screen awake (where supported) ----------------
+  function requestWakeLock() {
+    try { if ("wakeLock" in navigator && session) navigator.wakeLock.request("screen").then(function (w) { wakeLock = w; }).catch(function () {}); } catch (e) {}
+  }
+  function releaseWakeLock() { try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
+
+  setInterval(pollAttendance, 1000);
+  setInterval(function () { if (!session) sendPendingLogout(); }, 60000);
+  resume();
+})();
+  </script>
 </body>
 </html>
