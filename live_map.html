@@ -270,24 +270,73 @@
     trailEmp.addEventListener("change", () => { if (trailEmp.value) showTrail(trailEmp.value); });
     function clearTrail() { trailName = ""; trailLayer.clearLayers(); trailBox.innerHTML = ""; document.querySelectorAll(".emp-card.active").forEach(el => el.classList.remove("active")); }
 
+    function distM(a, b) {
+      const R = 6371000, r = Math.PI / 180;
+      const dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
+      const x = Math.sin(dLa/2) ** 2 + Math.cos(a.lat*r) * Math.cos(b.lat*r) * Math.sin(dLo/2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(x));
+    }
+
     async function showTrail(name, quiet, opts = {}) {
       name = (name || trailEmp.value || "").trim();
-      if (!name) return;
+      if (!name) { trailBox.innerHTML = '<div class="emp-meta">Aadhi employee nivda.</div>'; return; }
       trailName = name; trailEmp.value = name;
+      if (!quiet) trailBox.innerHTML = '<div class="emp-meta">Route load hot ahe...</div>';
       try {
         const res = await fetch(WEB_APP_URL + "?action=getLiveTrail&name=" + encodeURIComponent(name) + "&t=" + Date.now(), { cache: "no-store" });
         const data = await res.json();
         const allPts = (data.points || []).map(x => { const d = normDate(x.date), t = String(x.time||"").trim(); return { date:d, time:t, lat:Number(x.lat), lng:Number(x.lng), ts:parseTs(d,t) }; })
           .filter(x => !isNaN(x.lat) && !isNaN(x.lng)).sort((a,b) => a.ts - b.ts);
+
+        // Fakt nivadlelya tarkhecha route (dusrya divsacha nahi)
         const p = (trailDate.value || "").split("-");
-        let day = p.length === 3 ? p[2]+"/"+p[1]+"/"+p[0] : "", pts = day ? allPts.filter(x => x.date === day) : allPts;
-        if (!pts.length && allPts.length) { day = allPts[allPts.length-1].date; if (!quiet && opts.syncDate) trailDate.value = toInputDate(day); pts = allPts.filter(x => x.date === day); }
+        const day = p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : "";
+        const pts = day ? allPts.filter(x => x.date === day) : allPts;
+
         trailLayer.clearLayers();
-        if (!pts.length) { trailBox.innerHTML = '<div class="emp-meta">Location data nahi.</div>'; return; }
-        if (pts.length > 1) L.polyline(pts.map(x => [x.lat, x.lng]), { color: "#2563eb", weight: 4, opacity: 0.8 }).addTo(trailLayer);
+        if (!pts.length) {
+          trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">' + esc(name) + ' — ' + esc(day) + '</div><div class="emp-meta">Hya tarkhela location data nahi.</div></div>';
+          return;
+        }
+
+        // Jhopleli jaga (40m madhe) ek stop mhanun
+        const stops = [];
+        pts.forEach(pt => {
+          const last = stops[stops.length - 1];
+          if (last && distM(last, pt) < 40) last.to = pt.time;
+          else stops.push({ lat: pt.lat, lng: pt.lng, from: pt.time, to: pt.time });
+        });
+
+        if (pts.length > 1) L.polyline(pts.map(x => [x.lat, x.lng]), { color: "#2563eb", weight: 5, opacity: 0.85 }).addTo(trailLayer);
+
+        const live = latestEmpMap.get(name);
+        const stillLoggedIn = !!live;
+
+        stops.forEach((s, i) => {
+          const isFirst = i === 0, isLast = i === stops.length - 1;
+          const color = isLast ? "#dc2626" : isFirst ? "#16a34a" : "#2563eb";
+          const tag = isFirst ? "Login" : (isLast ? (stillLoggedIn ? "Ata ithe ahe" : "Shevtchi jaga") : "Stop " + (i + 1));
+          const label = tag + ": " + s.from + (s.to !== s.from ? " - " + s.to : "");
+          L.circleMarker([s.lat, s.lng], { radius: (isFirst || isLast) ? 10 : 6, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 })
+            .bindTooltip(label).bindPopup("<b>" + esc(tag) + "</b><br>" + esc(s.from) + (s.to !== s.from ? " - " + esc(s.to) : "")).addTo(trailLayer);
+        });
+
         const cur = pts[pts.length - 1];
-        trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">🛣️ ' + esc(name) + ' — ' + esc(day) + ' (' + pts.length + ' points)</div>' +
-          '<div class="stop latest"><b>Latest: ' + esc(cur.time || "-") + '</b><br>' + cur.lat.toFixed(6) + ', ' + cur.lng.toFixed(6) + '</div></div>';
+        const statusLine = stillLoggedIn
+          ? '<div class="emp-meta" style="color:#166534;font-weight:700;">🟢 Ajun login ahe. Ata ithe ahe (last ping ' + esc(cur.time) + ')</div>'
+          : '<div class="emp-meta" style="color:#475569;font-weight:700;">⚪ Logout zala. Shevtchi jaga (' + esc(cur.time) + ')</div>';
+
+        trailBox.innerHTML =
+          '<div class="trail-box"><div class="trail-head">🛣️ ' + esc(name) + ' — ' + esc(day) + ' (' + pts.length + ' points)</div>' +
+          statusLine +
+          stops.map((s, i) => {
+            const isFirst = i === 0, isLast = i === stops.length - 1;
+            const tag = isFirst ? " [Login]" : (isLast ? (stillLoggedIn ? " [Ata ithe]" : " [Shevt]") : "");
+            return '<div class="stop' + (isLast ? " latest" : "") + '"><b>' + (i + 1) + '. ' + esc(s.from) + (s.to !== s.from ? ' → ' + esc(s.to) : '') + esc(tag) + '</b><br>' +
+              s.lat.toFixed(6) + ', ' + s.lng.toFixed(6) +
+              ' <a class="emp-link" target="_blank" href="https://www.google.com/maps?q=' + s.lat + ',' + s.lng + '">Maps ↗</a></div>';
+          }).join("") + '</div>';
+
         if (!quiet) map.fitBounds(pts.map(x => [x.lat, x.lng]), { padding: [40, 40], maxZoom: 17 });
       } catch (err) { trailBox.innerHTML = '<div class="emp-meta" style="color:red;">' + esc(err.message) + '</div>'; }
     }
