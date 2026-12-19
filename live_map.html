@@ -1,416 +1,559 @@
-/******************************************************************************
- * SHREE OM CONSTRUCTION — live-tracker.js
- * Loaded by the attendance index.html with ONE line, after its own <script>:
- *     <script src="live-tracker.js"></script>
- *
- * It does not change attendance. It only watches the two values your
- * attendance page already saves after every Clock In / Clock Out:
- *     localStorage "soc_tracking_active" = "1" (Clock In) / "0" (Clock Out)
- *     localStorage "soc_tracking_user"   = employee name
- *
- * After Clock In  → tells the employee, asks location permission, starts
- *                   recording every 1–2 min, turns the camera off.
- * After Clock Out → saves the last location, stops completely.
- * Page reload     → resumes only if the sheet says that employee is still
- *                   clocked in (today) for the same session.
- ******************************************************************************/
-(function () {
-  "use strict";
-
-  // ======================= SETTINGS =======================
-  // Uses the attendance page's WEB_APP_URL automatically (same Apps Script).
-  var URL_FALLBACK = "https://script.google.com/macros/s/AKfycbx2UMkNzGlG5Os70-OJZGqGqRMbu0nAoinr8Sh-HKTEJ3vCJrGrwFTZWe8yA4Rhonpn/exec";
-  var TICK_MS = 60000;        // check every 1 minute
-  var HEARTBEAT_MS = 120000;  // standing still: save at least every 2 minutes
-  var MOVE_M = 15;            // moved more than this → save at the next 1-minute tick
-  var MAX_ACC_M = 150;        // ignore very inaccurate GPS fixes
-  var TURN_CAMERA_OFF = true; // camera off while tracking (saves battery)
-  // ========================================================
-
-  var API = (typeof WEB_APP_URL !== "undefined" && WEB_APP_URL) ? WEB_APP_URL : URL_FALLBACK;
-  var K_SESSION = "soc_lt_session", K_QUEUE = "soc_lt_queue", K_PENDING_OUT = "soc_lt_pending_logout";
-
-  var session = null;          // {name, sessionId, date, clockIn, consented}
-  var watchId = null, tickTimer = null, camTimer = null, wakeLock = null;
-  var lastFix = null, lastQueued = null, flushing = false, savedCount = 0;
-  var clockOutMode = false;    // camera allowed (employee tapped Clock Out, or ?emp= link)
-  var lastPair = "", busy = false;
-
-  // ---------------- small helpers ----------------
-  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
-  function raw(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
-  function keyOf(s) { return String(s || "").replace(/\s+/g, " ").trim().toLowerCase(); }
-  function nice(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
-  function hhmm(ts) { return new Date(ts).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }); }
-  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
-  function distM(a, b) {
-    var R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
-    var x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
-    return 2 * R * Math.asin(Math.sqrt(x));
-  }
-  function apiGet(params) {
-    params.t = Date.now();
-    var qs = Object.keys(params).map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); }).join("&");
-    return fetch(API + "?" + qs, { cache: "no-store" }).then(function (r) { return r.json(); });
-  }
-  function apiPost(body) {
-    return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json(); });
-  }
-  function getPos(opts) { return new Promise(function (res, rej) { navigator.geolocation.getCurrentPosition(res, rej, opts); }); }
-  function geoErr(err) {
-    if (err && err.code === 1) return "Location permission is blocked. Allow it: tap 🔒 next to the address → Permissions → Location → Allow, then reload this page. (iPhone: Settings → Privacy → Location Services → Safari Websites → While Using.)";
-    if (err && err.code === 2) return "Location is unavailable. Turn ON your phone's Location / GPS.";
-    if (err && err.code === 3) return "Location took too long. Move near a window or outside and try again.";
-    return "Could not get your location.";
-  }
-
-  // ---------------- UI (banner + notice) ----------------
-  var css = document.createElement("style");
-  css.textContent =
-    "#ltBar{position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#14532d;color:#fff;padding:10px 12px;font:600 13px 'Segoe UI',Arial,sans-serif;display:none;box-shadow:0 -4px 14px rgba(0,0,0,.25)}" +
-    "#ltBar .row{max-width:520px;margin:0 auto;display:flex;align-items:center;gap:10px}" +
-    "#ltBar .dot{width:12px;height:12px;border-radius:50%;background:#4ade80;flex:0 0 auto;animation:ltp 1.4s infinite}" +
-    "#ltBar.paused{background:#92400e}#ltBar.paused .dot{background:#fbbf24;animation:none}" +
-    "#ltBar.off{background:#334155}#ltBar.off .dot{background:#94a3b8;animation:none}" +
-    "#ltBar .txt{flex:1;text-align:left;line-height:1.35}#ltBar small{display:block;font-weight:400;opacity:.9;font-size:11px}" +
-    "#ltBar button{border:none;border-radius:8px;padding:9px 12px;font-weight:800;font-size:13px;cursor:pointer;background:#fff;color:#14532d;white-space:nowrap}" +
-    "@keyframes ltp{0%{box-shadow:0 0 0 0 rgba(74,222,128,.7)}70%{box-shadow:0 0 0 10px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}" +
-    "#ltModal{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;padding:16px}" +
-    "#ltModal .box{background:#fff;border-radius:14px;max-width:400px;width:100%;padding:20px;text-align:left;font:14px 'Segoe UI',Arial,sans-serif;color:#1e293b;box-shadow:0 10px 30px rgba(0,0,0,.3)}" +
-    "#ltModal h3{margin:0 0 8px;color:#1a365d;font-size:17px}#ltModal ul{padding-left:18px;margin:8px 0;line-height:1.5}" +
-    "#ltModal .err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:8px;margin-top:8px;display:none;font-size:13px}" +
-    "#ltModal .btns{display:flex;gap:8px;margin-top:14px}#ltModal button{flex:1;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:14px;cursor:pointer}" +
-    "#ltAllow{background:#16a34a;color:#fff}#ltLater{background:#e2e8f0;color:#0f172a}" +
-    "#ltCamOff{position:absolute;inset:0;z-index:3;display:none;align-items:center;justify-content:center;text-align:center;padding:16px;color:#e2e8f0;font:600 13px 'Segoe UI',Arial,sans-serif;background:#0f172a}" +
-    "body.lt-pad{padding-bottom:84px}";
-  document.head.appendChild(css);
-
-  var bar = document.createElement("div");
-  bar.id = "ltBar";
-  bar.innerHTML = '<div class="row"><span class="dot"></span><div class="txt"><span id="ltTitle"></span><small id="ltSub"></small></div><button type="button" id="ltBtn">Clock Out</button></div>';
-  document.body.appendChild(bar);
-
-  var modal = document.createElement("div");
-  modal.id = "ltModal";
-  modal.innerHTML = '<div class="box"><h3>📍 Work-hours location tracking</h3>' +
-    '<div id="ltWho"></div><ul>' +
-    '<li>Your location is recorded about every <b>1–2 minutes</b>, only from your <b>Clock In</b> until your <b>Clock Out</b>.</li>' +
-    '<li>It stops automatically when you Clock Out.</li>' +
-    '<li>Your route is visible to Shree Om Construction management.</li>' +
-    '<li>Keep this page open during work. A green bar at the bottom shows tracking is ON.</li></ul>' +
-    '<div id="ltErr" class="err"></div>' +
-    '<div class="btns"><button type="button" id="ltLater">Not now</button><button type="button" id="ltAllow">Allow &amp; Start</button></div></div>';
-  document.body.appendChild(modal);
-
-  var camWrap = document.querySelector(".camera-wrapper");
-  var camOff = document.createElement("div");
-  camOff.id = "ltCamOff";
-  camOff.innerHTML = "📷 Camera is off to save battery while location tracking runs.<br><br>Tap <b>Clock Out</b> in the green bar when your work is finished.";
-  if (camWrap) camWrap.appendChild(camOff);
-
-  var pendingStatus = null;   // status waiting for consent
-
-  function showBar(state, title, sub, btnText) {
-    bar.className = state === "on" ? "" : state;
-    bar.style.display = "block";
-    document.body.classList.add("lt-pad");
-    document.getElementById("ltTitle").textContent = title;
-    document.getElementById("ltSub").textContent = sub || "";
-    var b = document.getElementById("ltBtn");
-    b.style.display = btnText ? "inline-block" : "none";
-    b.textContent = btnText || "";
-  }
-  function hideBar() { bar.style.display = "none"; document.body.classList.remove("lt-pad"); }
-  function refreshBar() {
-    if (!session || watchId === null) return;
-    var q = lsGet(K_QUEUE, []).length;
-    var sub = "Since Clock In " + session.clockIn + " · last saved " + (lastQueued ? hhmm(lastQueued.ts) : "—") +
-      (q ? " · " + q + " waiting for internet" : "");
-    showBar(bar.className === "paused" ? "paused" : "on", "Location tracking ON — " + nice(session.name), sub, clockOutMode ? "" : "Clock Out");
-  }
-
-  // ---------------- camera control ----------------
-  function attendanceBusy() { try { return typeof isProcessing !== "undefined" && isProcessing; } catch (e) { return false; } }
-  function cameraOffIfAllowed() {
-    if (!TURN_CAMERA_OFF || !session || watchId === null || clockOutMode || attendanceBusy()) return;
-    var v = document.getElementById("video");
-    if (v && v.srcObject) {
-      try { v.srcObject.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-      v.srcObject = null;
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Employees Map &amp; Route History - Shree Om Construction</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#eef2f6;color:#1e293b}
+    .topbar{background:#1a365d;color:#fff;padding:12px 18px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+    .topbar h1{margin:0;font-size:18px;font-weight:700}
+    .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .badge{background:#16a34a;color:#fff;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700}
+    .updated{font-size:12px;color:#cbd5e1}
+    .btn{border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;background:#f59e0b;color:#0f172a}
+    .btn:hover{background:#d97706;color:#fff}
+    .btn.primary{background:#22c55e;color:#04130a}
+    .btn.primary:hover{background:#16a34a;color:#fff}
+    .btn:disabled{opacity:.6;cursor:wait}
+    .sel{padding:8px;border-radius:8px;border:none;font-size:13px;max-width:190px;background:#fff;color:#0f172a}
+    .chk{font-size:12px;color:#e2e8f0;display:flex;align-items:center;gap:4px;cursor:pointer}
+    .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:12px 14px 0}
+    .kpi{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+    .kpi-label{font-size:11px;text-transform:uppercase;color:#64748b;font-weight:700}
+    .kpi-val{font-size:22px;font-weight:800;color:#0f172a;margin-top:2px}
+    .kpi-sub{font-size:11px;color:#475569;margin-top:2px}
+    .container{display:grid;grid-template-columns:1fr 370px;gap:14px;padding:12px 14px 14px;height:calc(100vh - 150px);min-height:520px}
+    .mapwrap{position:relative}
+    #map{width:100%;height:100%;min-height:420px;border-radius:12px;border:1px solid #cbd5e1;box-shadow:0 4px 14px rgba(0,0,0,.06);z-index:1;background:#dbeafe}
+    .legend{position:absolute;left:12px;bottom:12px;z-index:500;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+    .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid #fff;box-shadow:0 0 0 1px #94a3b8}
+    .sidebar{background:#fff;border-radius:12px;border:1px solid #cbd5e1;padding:14px;overflow-y:auto;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+    .sidebar h2{margin:14px 0 10px;font-size:15px;color:#1a365d}
+    .emp-card{border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px 12px;margin-bottom:10px;cursor:pointer}
+    .emp-card:hover,.emp-card.active{border-color:#2563eb;background:#eff6ff}
+    .emp-card.out{opacity:.85}
+    .emp-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+    .emp-name{font-weight:700;color:#0f172a;font-size:14px}
+    .tag{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+    .tag.live{background:#dcfce7;color:#166534}
+    .tag.stale{background:#fef3c7;color:#92400e}
+    .tag.out{background:#e2e8f0;color:#334155}
+    .tag.auto{background:#fee2e2;color:#991b1b}
+    .emp-meta{font-size:12px;color:#475569;margin-top:4px;line-height:1.4}
+    .emp-meta.stale{color:#b45309;font-weight:700}
+    .emp-link{display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:#16a34a;text-decoration:none}
+    .trail-box{margin-bottom:6px;padding-bottom:10px;border-bottom:2px solid #e2e8f0}
+    .trail-head{font-size:14px;font-weight:800;color:#1a365d;margin-bottom:8px}
+    .sum{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+    .sum div{background:#f1f5f9;border-radius:8px;padding:6px 8px;font-size:12px}
+    .sum b{display:block;font-size:10px;text-transform:uppercase;color:#64748b}
+    .stop{font-size:12px;color:#334155;padding:6px 8px;border-left:4px solid #2563eb;background:#f8fafc;margin-bottom:6px;border-radius:0 6px 6px 0;cursor:pointer}
+    .stop:hover{background:#eef2ff}
+    .stop.login{border-left-color:#16a34a;background:#f0fdf4}
+    .stop.latest{border-left-color:#dc2626;background:#fef2f2}
+    .addr{color:#64748b;font-size:11px}
+    .person-marker{display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-88%);cursor:pointer}
+    .person-tag{margin-top:2px;background:#0f172a;color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+    .leaflet-tooltip.tt{font-size:11px;font-weight:700;padding:2px 6px}
+    #errBar{display:none;background:#dc2626;color:#fff;padding:8px 14px;font-size:13px;font-weight:700}
+    @media (max-width:900px){
+      .kpis{grid-template-columns:repeat(2,1fr)}
+      .container{grid-template-columns:1fr;height:auto}
+      #map{height:420px}
+      .sel{max-width:none;flex:1 1 140px}
+      .controls{width:100%}
     }
-    camOff.style.display = "flex";
-  }
-  function cameraOnForClockOut(keepName) {
-    clockOutMode = true;
-    camOff.style.display = "none";
-    var v = document.getElementById("video");
-    try { if (typeof startCamera === "function" && !(v && v.srcObject)) startCamera(); } catch (e) {}
-    var sel = document.getElementById("employeeName");
-    if (sel && !keepName) sel.value = "";
-    try { if (typeof showStatus === "function") showStatus(keepName ? "📷 Starting camera for face check..." : "📷 Camera ready. Select your name to Clock Out.", "#2563eb"); } catch (e) {}
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    refreshBar();
-  }
-  function whenVideoReady(cb) {
-    var t0 = Date.now();
-    (function wait() {
-      var v = document.getElementById("video");
-      if (v && v.srcObject && v.readyState >= 2) return setTimeout(cb, 800);   // short delay for exposure
-      if (Date.now() - t0 > 10000) return cb();
-      setTimeout(wait, 200);
-    })();
-  }
-  // If the employee selects a name while the camera is off, start the camera first,
-  // then run the attendance page's own onEmployeeSelected() (face check unchanged).
-  document.addEventListener("change", function (e) {
-    var t = e.target;
-    if (!t || t.id !== "employeeName" || !t.value || !session || watchId === null || clockOutMode) return;
-    var v = document.getElementById("video");
-    if (v && v.srcObject) return;
-    e.stopPropagation();
-    var chosen = t.value;
-    cameraOnForClockOut(true);
-    whenVideoReady(function () {
-      t.value = chosen;
-      try { if (typeof onEmployeeSelected === "function") onEmployeeSelected(); } catch (err) {}
-    });
-  }, true);
-  document.getElementById("ltBtn").addEventListener("click", function () {
-    if (!session) { if (pendingStatus) openConsent(pendingStatus); return; }
-    cameraOnForClockOut();
-  });
+  </style>
+</head>
+<body>
+  <div id="errBar"></div>
+  <div class="topbar">
+    <h1>🗺️ Live Employees Map</h1>
+    <div class="controls">
+      <span id="activeCount" class="badge">Active: 0</span>
+      <span id="updated" class="updated"></span>
+      <select id="trailEmp" class="sel" aria-label="Employee"><option value="">-- Employee --</option></select>
+      <input type="date" id="trailDate" class="sel" aria-label="Date" />
+      <button type="button" id="btnRoute" class="btn primary">Show Route</button>
+      <button type="button" id="btnAll" class="btn">All Routes</button>
+      <button type="button" id="btnClear" class="btn">Clear</button>
+      <button type="button" id="btnFit" class="btn">Show All</button>
+      <button type="button" id="btnRefresh" class="btn">Refresh Now</button>
+      <label class="chk"><input type="checkbox" id="allTimes" /> Times on map</label>
+    </div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-label">Roster Employees</div><div id="kpiRoster" class="kpi-val">0</div><div class="kpi-sub">From Employees sheet</div></div>
+    <div class="kpi"><div class="kpi-label">Logged In Now</div><div id="kpiLoggedIn" class="kpi-val">0</div><div class="kpi-sub">Clock Out pending</div></div>
+    <div class="kpi"><div class="kpi-label">Live Ping (≤ 5 min)</div><div id="kpiLive" class="kpi-val">0</div><div class="kpi-sub">Attendance page open</div></div>
+    <div class="kpi"><div class="kpi-label">Logged Out Today</div><div id="kpiOut" class="kpi-val">0</div><div class="kpi-sub">Clock Out done</div></div>
+  </div>
+  <div class="container">
+    <div class="mapwrap">
+      <div id="map"></div>
+      <div class="legend"><i style="background:#16a34a"></i>Clock In &nbsp; <i style="background:#2563eb"></i>On the way &nbsp; <i style="background:#dc2626"></i>Latest / Clock Out</div>
+    </div>
+    <div class="sidebar">
+      <div id="trailBox"></div>
+      <h2>🟢 Logged In Now</h2>
+      <div id="empList">Loading live locations...</div>
+      <h2>⚪ Logged Out Today</h2>
+      <div id="outList"><div class="emp-meta">-</div></div>
+    </div>
+  </div>
 
-  // ---------------- consent / permission ----------------
-  function openConsent(st) {
-    pendingStatus = st;
-    document.getElementById("ltWho").innerHTML = "<b>" + esc(nice(st.name)) + "</b> — Clock In " + esc(st.clockIn);
-    document.getElementById("ltErr").style.display = "none";
-    modal.style.display = "flex";
-  }
-  document.getElementById("ltLater").addEventListener("click", function () {
-    modal.style.display = "none";
-    showBar("off", "Location tracking is not running", "Tap Start to begin. Your manager will see Clock In only.", "Start");
-  });
-  document.getElementById("ltAllow").addEventListener("click", function () {
-    var st = pendingStatus; if (!st) return;
-    var errBox = document.getElementById("ltErr");
-    if (!window.isSecureContext || !navigator.geolocation) {
-      errBox.textContent = "Location needs a secure (https) page and a browser with GPS support."; errBox.style.display = "block"; return;
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script>
+    window.onerror = function (msg, src, line) {
+      var b = document.getElementById("errBar");
+      b.style.display = "block";
+      b.textContent = "Page error: " + msg + " (line " + line + ")";
+    };
+    if (typeof L === "undefined") {
+      throw new Error("Leaflet did not load. Check internet / ad-blocker.");
     }
-    var btn = this; btn.disabled = true; btn.textContent = "Getting location...";
-    getPos({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }).then(function (pos) {
-      modal.style.display = "none";
-      startTracking(st, true);
-      onFix(pos);
-      queuePoint(lastFix);
-    }).catch(function (err) {
-      errBox.textContent = geoErr(err); errBox.style.display = "block";
-      showBar("paused", "Location tracking could not start", geoErr(err), "Start");
-    }).then(function () { btn.disabled = false; btn.textContent = "Allow & Start"; });
-  });
 
-  // ---------------- tracking ----------------
-  function startTracking(st, consented) {
-    stopWatch();
-    pendingStatus = null;
-    session = { name: st.name, sessionId: st.sessionId, date: st.date, clockIn: st.clockIn, consented: !!consented };
-    lsSet(K_SESSION, session);
-    savedCount = 0;
-    watchId = navigator.geolocation.watchPosition(onFix, onWatchErr, { enableHighAccuracy: true, maximumAge: 15000, timeout: 60000 });
-    tickTimer = setInterval(tick, TICK_MS);
-    camTimer = setInterval(cameraOffIfAllowed, 2000);
-    requestWakeLock();
-    refreshBar();
-    cameraOffIfAllowed();
-    flushQueue();
-  }
+    // ======================= SETTINGS =======================
+    // SAME /exec URL as your Attendance index.html (one Apps Script project)
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx2UMkNzGlG5Os70-OJZGqGqRMbu0nAoinr8Sh-HKTEJ3vCJrGrwFTZWe8yA4Rhonpn/exec";
+    const AUTO_REFRESH_MS = 15000;
+    const STOP_MERGE_M = 30;   // consecutive points closer than this = one stop
+    const FALLBACK_NAMES = [
+      "Ammer Sayyed","Ankita Nipane","Arun kharat","Bhagyashri Velhal","Bhumika Surve",
+      "Gayatri Salunke","Pranav Adagale","Purushottam Musmade","Ravi Janwade","Sayali Wayal",
+      "Sayyed Faiyaz","Shahebaz Khan","Shahidafridi Pinitod","Snehal Vanage","Tanay Jadhav",
+      "Toufik  Sayyad","Vikas Dolse","Vikas Hiranwale"
+    ];
+    // ========================================================
 
-  function stopWatch() {
-    if (watchId !== null) { try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; }
-    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
-    if (camTimer) { clearInterval(camTimer); camTimer = null; }
-    releaseWakeLock();
-  }
+    const GREEN = "#16a34a", BLUE = "#2563eb", RED = "#dc2626";
+    const PALETTE = ["#e6194b","#3cb44b","#4363d8","#f58231","#911eb4","#008080","#f032e6","#9a6324",
+      "#800000","#808000","#000075","#e6a700","#2f9e9e","#d6336c","#5f3dc4","#2b8a3e","#c2255c","#1971c2"];
 
-  function onFix(pos) {
-    var c = pos.coords;
-    lastFix = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, ts: Date.now() };
-    if (bar.className === "paused" && session) bar.className = "";
-  }
-  function onWatchErr(err) {
-    if (!session) return;
-    if (err.code === 1) showBar("paused", "Tracking paused — location permission turned off", geoErr(err), clockOutMode ? "" : "Clock Out");
-    else if (err.code === 2) showBar("paused", "Tracking paused — no GPS signal", "Turn ON Location / GPS.", clockOutMode ? "" : "Clock Out");
-  }
+    const map = L.map("map").setView([18.5204, 73.8567], 11);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(map);
+    setTimeout(() => map.invalidateSize(), 250);
+    window.addEventListener("resize", () => map.invalidateSize());
 
-  function tick() {
-    if (!session) return;
-    var now = Date.now();
-    if (lastFix && now - lastFix.ts < 120000 && lastFix.acc <= MAX_ACC_M) {
-      var moved = lastQueued ? distM(lastQueued, lastFix) : Infinity;
-      var since = lastQueued ? now - lastQueued.ts : Infinity;
-      if (moved >= MOVE_M || since >= HEARTBEAT_MS) queuePoint(lastFix);
-    } else if (!lastFix || now - lastFix.ts >= 180000) {
-      showBar("paused", "Waiting for GPS…", "Keep this page open. Location will resume automatically.", clockOutMode ? "" : "Clock Out");
+    const markers = new Map();          // key -> live person marker
+    const liveByKey = new Map();        // key -> live employee object
+    const trailLayer = L.layerGroup().addTo(map);
+    const trailEmp = document.getElementById("trailEmp"), trailDate = document.getElementById("trailDate"), trailBox = document.getElementById("trailBox");
+
+    let ADMIN_KEY = "";
+    try { ADMIN_KEY = localStorage.getItem("soc_admin_key") || ""; } catch (e) {}
+    let firstFit = true, loading = false, authBlocked = false;
+    let trailName = "", allRoutesMode = false, routeReq = 0, rosterSig = "", today = "";
+    let routeMarkers = [];              // for "Times on map" toggle and list clicks
+
+    // ---------- HTML-safe text ----------
+    const AMP = String.fromCharCode(38);
+    const ESC_MAP = { "&": AMP + "amp;", "<": AMP + "lt;", ">": AMP + "gt;", '"': AMP + "quot;", "'": AMP + "#39;" };
+    function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ESC_MAP[c]); }
+
+    // ---------- names ----------
+    // FIX: names like "Toufik  Sayyad" (double space) or different capitals never matched the sheet.
+    function normName(s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim(); }
+    function keyOf(s) { return normName(s).toLowerCase(); }
+    let rosterNames = FALLBACK_NAMES.map(normName);
+
+    function colorFor(name) {
+      const k = keyOf(name);
+      const idx = rosterNames.findIndex(n => keyOf(n) === k);
+      if (idx >= 0) return PALETTE[idx % PALETTE.length];
+      let h = 0;
+      for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+      return PALETTE[h % PALETTE.length];
     }
-    flushQueue();
-    refreshBar();
-  }
 
-  function queuePoint(f) {
-    if (!f || !session) return;
-    var q = lsGet(K_QUEUE, []);
-    q.push({ lat: +f.lat.toFixed(7), lng: +f.lng.toFixed(7), acc: Math.round(f.acc || 0), ts: f.ts });
-    lsSet(K_QUEUE, q.slice(-3000));
-    lastQueued = { lat: f.lat, lng: f.lng, ts: f.ts };
-    flushQueue();
-  }
+    // ---------- dates ----------
+    function todayInput() { const n = new Date(); return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0"); }
+    function inputToDMY(v) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return m ? m[3] + "/" + m[2] + "/" + m[1] : ""; }
+    function dmyToInput(d) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || ""); return m ? m[3] + "-" + m[2] + "-" + m[1] : ""; }
+    function selectedDMY() { return inputToDMY(trailDate.value); }
+    function isTodaySelected() { return selectedDMY() === (today || inputToDMY(todayInput())); }
 
-  function flushQueue() {
-    if (flushing || !session) return Promise.resolve();
-    var q = lsGet(K_QUEUE, []);
-    if (!q.length) return Promise.resolve();
-    flushing = true;
-    var batch = q.slice(0, 200), s = session;
-    return apiPost({ action: "liveTracking", name: s.name, sessionId: s.sessionId, points: batch }).then(function (r) {
-      if (!r || !r.ok) return;
-      lsSet(K_QUEUE, lsGet(K_QUEUE, []).slice(batch.length));
-      savedCount += r.saved || 0;
-      if (r.stop) {
-        flushing = false;
-        if (r.reason === "closed") return finishClockOut();
-        endLocal(r.reason === "stale" ? "Your Clock In is older than today. Please Clock Out and Clock In again." : "Tracking stopped (not clocked in).");
+    function distM(a, b) {
+      const R = 6371000, r = Math.PI / 180;
+      const dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
+      const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(x));
+    }
+    function durText(ms) { const m = Math.max(0, Math.round(ms / 60000)); return Math.floor(m / 60) + "h " + (m % 60) + "m"; }
+    function agoText(m) { if (m === null || m === undefined) return ""; if (m < 1) return "just now"; if (m < 60) return m + " min ago"; return Math.floor(m / 60) + "h " + (m % 60) + "m ago"; }
+    function gmaps(lat, lng) { return "https://www.google.com/maps?q=" + lat + "," + lng; }
+
+    // ---------- API ----------
+    async function apiGet(params) {
+            const qs = new URLSearchParams(Object.assign({}, params, { key: ADMIN_KEY, t: Date.now() }));
+      const res = await fetch(WEB_APP_URL + "?" + qs.toString(), { cache: "no-store" });
+      if (!res.ok) throw new Error("Server error " + res.status);
+      let data;
+      try { data = await res.json(); }
+      catch (e) { throw new Error("Apps Script did not return JSON. Check: deployment access = 'Anyone', URL ends with /exec, and you deployed a NEW version."); }
+      if (data && data.code === "AUTH") {
+        authBlocked = true;
+        const k = prompt("Enter the dashboard admin key:");
+        if (k) { ADMIN_KEY = k.trim(); try { localStorage.setItem("soc_admin_key", ADMIN_KEY); } catch (e) {} authBlocked = false; return apiGet(params); }
+        throw new Error("Admin key required. Click Refresh Now to enter it.");
+      }
+      if (data && data.ok === false) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    // ---------- dropdown ----------
+    // FIX: the old code rebuilt the <select> every 15 s, which reset/closed it while you were choosing.
+    function syncDropdown(names) {
+      const merged = Array.from(new Map(names.map(n => [keyOf(n), normName(n)])).values()).filter(Boolean).sort((a, b) => a.localeCompare(b));
+      const sig = merged.join("|");
+      document.getElementById("kpiRoster").innerText = String(merged.length);
+      if (sig === rosterSig) return;
+      if (document.activeElement === trailEmp) return;      // user is choosing — try next refresh
+      rosterSig = sig;
+      const cur = trailEmp.value;
+      trailEmp.innerHTML = '<option value="">-- Employee --</option>' + merged.map(n => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join("");
+      if (cur) setDropdown(cur);
+    }
+    function setDropdown(name) {
+      const k = keyOf(name);
+      const opt = Array.from(trailEmp.options).find(o => keyOf(o.value) === k);
+      if (opt) trailEmp.value = opt.value;
+      else if (name) { const o = document.createElement("option"); o.value = normName(name); o.textContent = normName(name); trailEmp.appendChild(o); trailEmp.value = o.value; }
+    }
+
+    // ---------- live markers ----------
+    function personIcon(name, isSelected) {
+      const col = colorFor(name);
+      const scale = isSelected ? "scale(1.14)" : "scale(1)";
+      return L.divIcon({
+        className: "",
+        html: '<div class="person-marker" style="transform:translate(-50%,-88%) ' + scale + '">' +
+          '<svg viewBox="0 0 64 78" width="42" height="52" xmlns="http://www.w3.org/2000/svg">' +
+          '<circle cx="32" cy="20" r="11" fill="#fde68a" stroke="#0f172a" stroke-width="2.5"/>' +
+          '<path d="M14 70 C14 46, 22 36, 32 36 C42 36, 50 46, 50 70 Z" fill="' + col + '" stroke="#0f172a" stroke-width="2.5"/>' +
+          '</svg><div class="person-tag">' + esc(name.split(" ")[0]) + '</div></div>',
+        iconSize: [0, 0]
+      });
+    }
+    function computeOffsets(list) {
+      const groups = new Map(), out = new Map();
+      list.forEach((emp, i) => {
+        const key = emp.lat.toFixed(5) + "," + emp.lng.toFixed(5);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(i);
+      });
+      groups.forEach(idxs => {
+        if (idxs.length === 1) { out.set(idxs[0], [0, 0]); return; }
+        idxs.forEach((idx, i) => { const a = (2 * Math.PI * i) / idxs.length; out.set(idx, [Math.cos(a) * 0.00022, Math.sin(a) * 0.00022]); });
+      });
+      return out;
+    }
+
+    async function loadLiveMap(force) {
+      if (loading || (authBlocked && !force)) return;
+      loading = true;
+      const empListEl = document.getElementById("empList"), outListEl = document.getElementById("outList");
+      try {
+        const data = await apiGet({ action: "getActiveLiveMap" });
+        document.getElementById("errBar").style.display = "none";
+        today = data.today || today;
+        if (Array.isArray(data.roster) && data.roster.length) rosterNames = data.roster.map(normName);
+
+        const list = (data.employees || []).map(e => Object.assign({}, e, { name: normName(e.name), lat: Number(e.lat), lng: Number(e.lng) }))
+          .filter(e => e.name && !isNaN(e.lat) && !isNaN(e.lng));
+        const offsets = computeOffsets(list), seen = new Set(), bounds = [];
+        let html = "", liveCount = 0;
+        liveByKey.clear();
+
+        list.forEach((emp, idx) => {
+          const k = keyOf(emp.name);
+          liveByKey.set(k, emp);
+          seen.add(k);
+          const off = offsets.get(idx) || [0, 0], pLat = emp.lat + off[0], pLng = emp.lng + off[1];
+          bounds.push([pLat, pLng]);
+          if (emp.live) liveCount++;
+          const sel = keyOf(trailName) === k;
+          const label = emp.live ? "Live" : (emp.hasPing ? "Stale" : "Clock-In only");
+          const popup = "<b>" + esc(emp.name) + "</b><br>Status: Logged in (" + label + ")<br>Login: " + esc(emp.loginTime) +
+            "<br>Last seen: " + esc(emp.time) + " (" + esc(agoText(emp.minutesAgo)) + ")<br><a href='" + esc(gmaps(emp.lat, emp.lng)) + "' target='_blank'>Google Maps</a>";
+          let mk = markers.get(k);
+          if (mk) { mk.setLatLng([pLat, pLng]); mk.setIcon(personIcon(emp.name, sel)); mk.setPopupContent(popup); }
+          else {
+            mk = L.marker([pLat, pLng], { icon: personIcon(emp.name, sel), zIndexOffset: 500 }).bindPopup(popup).addTo(map);
+            mk.on("click", () => { trailDate.value = dmyToInput(emp.date) || todayInput(); showTrail(emp.name); });
+            markers.set(k, mk);
+          }
+          html += '<div class="emp-card' + (sel ? " active" : "") + '" data-name="' + esc(emp.name) + '" data-date="' + esc(emp.date) + '">' +
+            '<div class="emp-top"><div class="emp-name">📍 ' + esc(emp.name) + '</div><span class="tag ' + (emp.live ? "live" : "stale") + '">' + label + '</span></div>' +
+            '<div class="emp-meta">🟢 Clock In ' + (emp.oldSession ? esc(emp.date) + ' ' : '') + esc(emp.loginTime) + ' · ' + (emp.pointCount || 0) + ' points</div>' +
+            (emp.oldSession ? '<div class="emp-meta stale">⚠️ Clock Out not done since ' + esc(emp.date) + '</div>' : '') +
+            '<div class="emp-meta' + (emp.live ? "" : " stale") + '">🕒 Last seen ' + esc(emp.time) + ' (' + esc(agoText(emp.minutesAgo)) + ')</div>' +
+            '<a class="emp-link" href="' + esc(gmaps(emp.lat, emp.lng)) + '" target="_blank" onclick="event.stopPropagation()">Google Maps ↗</a></div>';
+        });
+        markers.forEach((mk, k) => { if (!seen.has(k)) { map.removeLayer(mk); markers.delete(k); } });
+
+        const outs = (data.loggedOut || []).map(o => Object.assign({}, o, { name: normName(o.name) }));
+        outListEl.innerHTML = outs.length ? outs.map(o =>
+          '<div class="emp-card out" data-name="' + esc(o.name) + '" data-date="' + esc(o.date) + '">' +
+          '<div class="emp-top"><div class="emp-name">' + esc(o.name) + '</div><span class="tag out">Clocked out</span></div>' +
+          '<div class="emp-meta">🟢 ' + esc(o.loginTime) + ' → 🔴 ' + esc(o.logoutTime) + '</div>' +
+          '</div>').join("")
+          : '<div class="emp-meta">No one has logged out yet today.</div>';
+
+        document.getElementById("activeCount").innerText = "Active: " + seen.size;
+        document.getElementById("kpiLoggedIn").innerText = String(seen.size);
+        document.getElementById("kpiLive").innerText = String(liveCount);
+        document.getElementById("kpiOut").innerText = String(outs.length);
+        document.getElementById("updated").innerText = "Updated " + new Date().toLocaleTimeString("en-IN", { hour12: false });
+        syncDropdown(rosterNames.concat(list.map(e => e.name), outs.map(o => o.name)));
+        empListEl.innerHTML = list.length ? html : '<div class="emp-meta">No one is logged in right now.</div>';
+        if (bounds.length && firstFit && !trailName && !allRoutesMode) { map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 }); firstFit = false; }
+      } catch (err) {
+        empListEl.innerHTML = '<div class="emp-meta" style="color:#dc2626;font-weight:700;">Error: ' + esc(err.message) + '</div>';
+      } finally { loading = false; }
+    }
+
+    // ---------- route for one employee ----------
+    function dotMarker(lat, lng, color, big) {
+      return L.circleMarker([lat, lng], { radius: big ? 10 : 6, color: "#fff", weight: big ? 3 : 2, fillColor: color, fillOpacity: 1 });
+    }
+
+    function buildStops(pts) {
+      // Merge consecutive TRACK points at the same place into one stop (keeps times as a range).
+      const stops = [];
+      pts.forEach((p, i) => {
+        const isLogin = p.type === "LOGIN";
+        const isLogout = p.type === "LOGOUT" || p.type === "AUTO_LOGOUT";
+        const prev = stops[stops.length - 1];
+        if (!isLogin && !isLogout && prev && prev.kind === "track" && prev.sessionId === p.sessionId && distM(prev, p) < STOP_MERGE_M) {
+          prev.to = p.time; prev.toTs = p.ts; prev.count++;
+          return;
+        }
+        stops.push({ lat: p.lat, lng: p.lng, from: p.time, to: p.time, toTs: p.ts, count: 1, sessionId: p.sessionId,
+                     kind: isLogin ? "login" : isLogout ? "logout" : "track", auto: p.type === "AUTO_LOGOUT", address: p.address || "" });
+      });
+      return stops;
+    }
+
+    async function showTrail(nameArg, quiet) {
+      const name = normName(nameArg || trailEmp.value);
+      if (!name) { trailBox.innerHTML = '<div class="emp-meta" style="color:#dc2626;font-weight:700;">Please select an employee first.</div>'; trailEmp.focus(); return; }
+      if (!trailDate.value) trailDate.value = todayInput();
+      const day = selectedDMY();
+
+      allRoutesMode = false;
+      trailName = name;
+      setDropdown(name);
+      markers.forEach((mk, k) => { const e = liveByKey.get(k); if (e) mk.setIcon(personIcon(e.name, k === keyOf(name))); });
+      document.querySelectorAll(".emp-card").forEach(el => el.classList.toggle("active", keyOf(el.dataset.name) === keyOf(name)));
+
+      // FIX: every request gets a number; an older/slower answer can no longer overwrite a newer selection.
+      const myReq = ++routeReq;
+      const btn = document.getElementById("btnRoute");
+      if (!quiet) { trailBox.innerHTML = '<div class="emp-meta">Loading route for <b>' + esc(name) + '</b> on ' + esc(day) + '...</div>'; btn.disabled = true; }
+
+      try {
+        // FIX: the date is now filtered on the server in India time. The old code read sheet dates as
+        // UTC strings (e.g. 2026-12-18T18:30:00Z for 19/12/2026) and matched the wrong day → "no data".
+        const data = await apiGet({ action: "getRoute", name: name, date: day });
+        if (myReq !== routeReq) return;
+        const pts = (data.points || []).map(x => ({
+          ts: Number(x.ts), time: String(x.time || ""), lat: Number(x.lat), lng: Number(x.lng),
+          acc: x.acc, type: String(x.type || "TRACK"), sessionId: String(x.sessionId || ""), address: x.address || ""
+        })).filter(x => !isNaN(x.lat) && !isNaN(x.lng) && x.ts).sort((a, b) => a.ts - b.ts);
+        drawRoute(name, day, pts, data.sessions || [], quiet);
+      } catch (err) {
+        if (myReq === routeReq) trailBox.innerHTML = '<div class="emp-meta" style="color:#dc2626;font-weight:700;">' + esc(err.message) + '</div>';
+      } finally { if (myReq === routeReq) btn.disabled = false; }
+    }
+
+    function drawRoute(name, day, pts, sessions, quiet) {
+      trailLayer.clearLayers();
+      routeMarkers = [];
+      const live = liveByKey.get(keyOf(name));
+      const activeToday = !!live && live.date === day;
+
+      if (!pts.length) {
+        trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">🛣️ ' + esc(name) + ' — ' + esc(day) + '</div>' +
+          '<div class="emp-meta">No Clock In or location points for this employee on this date.</div></div>';
         return;
       }
-      if (lsGet(K_QUEUE, []).length) setTimeout(flushQueue, 400);
-    }).catch(function () { /* offline: kept in queue */ }).then(function () { flushing = false; refreshBar(); });
-  }
 
-  // ---------------- Clock Out ----------------
-  function finishClockOut() {
-    if (!session) return Promise.resolve();
-    var s = session;
-    stopWatch();
-    showBar("off", "Saving your last location…", nice(s.name), "");
-    return getPos({ enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }).then(function (p) {
-      return { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, ts: Date.now() };
-    }).catch(function () { return lastFix; }).then(function (fin) {
-      var body = { action: "liveTracking", name: s.name, sessionId: s.sessionId, points: lsGet(K_QUEUE, []), logout: fin || { ts: Date.now() } };
-      lsSet(K_PENDING_OUT, { body: body, tries: 0 });
-      lsDel(K_QUEUE); lsDel(K_SESSION);
-      session = null; lastFix = null; lastQueued = null; clockOutMode = false;
-      camOff.style.display = "none";
-      return sendPendingLogout().then(function (done) {
-        showBar("off", done ? "Location tracking stopped" : "Location tracking stopped on this phone",
-          done ? "Last location saved. Nothing more is recorded." : "Last location will upload when internet is back.", "");
-        setTimeout(hideBar, 15000);
+      const lineCol = colorFor(name);
+      // one connected line per session (casing underneath makes it visible on any map background)
+      const bySession = new Map();
+      pts.forEach(p => { if (!bySession.has(p.sessionId)) bySession.set(p.sessionId, []); bySession.get(p.sessionId).push(p); });
+      let prevEnd = null, totalM = 0;
+      bySession.forEach(list => {
+        const ll = list.map(p => [p.lat, p.lng]);
+        if (prevEnd) L.polyline([prevEnd, ll[0]], { color: "#64748b", weight: 3, dashArray: "6 8", opacity: 0.8 }).addTo(trailLayer);
+        if (ll.length > 1) {
+          L.polyline(ll, { color: "#ffffff", weight: 9, opacity: 0.9 }).addTo(trailLayer);
+          L.polyline(ll, { color: lineCol, weight: 5, opacity: 0.95 }).addTo(trailLayer);
+        }
+        for (let i = 1; i < list.length; i++) totalM += distM(list[i - 1], list[i]);
+        prevEnd = ll[ll.length - 1];
+      });
+
+      const stops = buildStops(pts);
+      const lastIdx = stops.length - 1;
+      const showAll = document.getElementById("allTimes").checked;
+
+      stops.forEach((s, i) => {
+        const isLast = i === lastIdx;
+        let color = BLUE, big = false, tag = "Stop " + i;
+        if (s.kind === "login") { color = GREEN; big = true; tag = "Clock In"; }
+        if (s.kind === "logout") { color = RED; big = isLast; tag = "Clock Out"; }
+        if (isLast && s.kind !== "logout") { color = RED; big = true; tag = activeToday ? "Current location" : "Last location"; }
+        if (isLast && s.kind === "login") tag = activeToday ? "Clock In (no live points yet)" : "Clock In (only point)";
+        s.tag = tag; s.color = color;
+        const timeTxt = s.from + (s.to !== s.from ? " – " + s.to : "");
+        const mk = dotMarker(s.lat, s.lng, color, big)
+          .bindTooltip(tag + " · " + timeTxt, { permanent: big || showAll, direction: "top", offset: [0, -8], className: "tt" })
+          .bindPopup("<b>" + esc(tag) + "</b><br>🕒 " + esc(timeTxt) + (s.count > 1 ? " (" + s.count + " pings here)" : "") +
+            (s.address ? "<br>" + esc(s.address) : "") + "<br>" + s.lat.toFixed(6) + ", " + s.lng.toFixed(6) +
+            "<br><a href='" + esc(gmaps(s.lat, s.lng)) + "' target='_blank'>Google Maps</a>")
+          .addTo(trailLayer);
+        if (big) mk.bringToFront();
+        routeMarkers.push({ mk: mk, big: big, tag: tag, timeTxt: timeTxt });
+      });
+      routeMarkers.filter(r => r.big).forEach(r => r.mk.bringToFront());
+
+      const first = pts[0], last = pts[pts.length - 1];
+      const lastSes = sessions.length ? sessions[sessions.length - 1] : null;
+      let statusLine;
+      if (activeToday) statusLine = '<div class="emp-meta" style="color:#166534;font-weight:700;">🟢 Still clocked in · last location ' + esc(last.time) + ' (' + esc(agoText(live.minutesAgo)) + ')</div>';
+      else if (lastSes && lastSes.status === "NO_CLOCK_OUT") statusLine = '<div class="emp-meta" style="color:#991b1b;font-weight:700;">🔴 Clock Out not done for this day · last location ' + esc(last.time) + '</div>';
+      else if (lastSes && lastSes.status === "ACTIVE") statusLine = '<div class="emp-meta" style="color:#166534;font-weight:700;">🟢 Still clocked in · last location ' + esc(last.time) + '</div>';
+      else statusLine = '<div class="emp-meta" style="color:#475569;font-weight:700;">⚪ Clocked out at ' + esc((lastSes && lastSes.logoutTime) || last.time) + ((lastSes && lastSes.logoutDate && lastSes.logoutDate !== day) ? ' (' + esc(lastSes.logoutDate) + ')' : '') + '</div>';
+
+      const trackCount = pts.filter(p => p.type === "TRACK").length;
+
+      trailBox.innerHTML =
+        '<div class="trail-box"><div class="trail-head">🛣️ ' + esc(name) + ' — ' + esc(day) + '</div>' + statusLine +
+        '<div class="sum">' +
+          '<div><b>Clock In</b>' + esc(first.time) + '</div>' +
+          '<div><b>' + (activeToday ? "Latest" : "Clock Out") + '</b>' + esc(last.time) + '</div>' +
+          '<div><b>Duration</b>' + durText(last.ts - first.ts) + '</div>' +
+          '<div><b>Distance</b>' + (totalM / 1000).toFixed(2) + ' km</div>' +
+          '<div><b>Live points</b>' + trackCount + '</div>' +
+          '<div><b>Sessions</b>' + Math.max(1, bySession.size) + '</div>' +
+        '</div>' +
+        (trackCount === 0 ? '<div class="emp-meta stale">ℹ️ No live points: tracking was not running (page closed, permission not given, or day before this system). Only Clock In / Clock Out are shown.</div>' : '') +
+        '<div style="margin-top:8px">' +
+        stops.map((s, i) => {
+          const cls = s.color === GREEN ? " login" : (s.color === RED ? " latest" : "");
+          return '<div class="stop' + cls + '" data-idx="' + i + '"><b>' + (i + 1) + '. ' + esc(s.from) + (s.to !== s.from ? ' → ' + esc(s.to) : '') + ' · ' + esc(s.tag) + '</b><br>' +
+            s.lat.toFixed(6) + ', ' + s.lng.toFixed(6) + (s.address ? '<br><span class="addr">' + esc(s.address) + '</span>' : '') +
+            ' <a class="emp-link" target="_blank" href="' + esc(gmaps(s.lat, s.lng)) + '" onclick="event.stopPropagation()">Maps ↗</a></div>';
+        }).join("") + '</div></div>';
+
+      if (!quiet) {
+        const ll = pts.map(p => [p.lat, p.lng]);
+        if (ll.length === 1) map.setView(ll[0], 17);
+        else map.fitBounds(ll, { padding: [50, 50], maxZoom: 17 });
+      }
+    }
+
+    // ---------- all employees for a date ----------
+    async function showAllRoutes(quiet) {
+      allRoutesMode = true;
+      trailName = "";
+      const day = selectedDMY() || inputToDMY(todayInput());
+      const myReq = ++routeReq;
+      if (!quiet) trailBox.innerHTML = '<div class="emp-meta">Loading all routes for ' + esc(day) + '...</div>';
+      try {
+        const data = await apiGet({ action: "getRoute", date: day });
+        if (myReq !== routeReq) return;
+        const byName = new Map();
+        (data.points || []).forEach(x => {
+          const nm = normName(x.name), lat = Number(x.lat), lng = Number(x.lng);
+          if (!nm || isNaN(lat) || isNaN(lng)) return;
+          if (!byName.has(nm)) byName.set(nm, []);
+          byName.get(nm).push({ time: String(x.time || ""), lat: lat, lng: lng, ts: Number(x.ts) });
+        });
+        trailLayer.clearLayers();
+        routeMarkers = [];
+        if (!byName.size) {
+          trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">All routes — ' + esc(day) + '</div><div class="emp-meta">No location data for anyone on this date.</div></div>';
+          return;
+        }
+        const all = [];
+        let legend = "";
+        Array.from(byName.keys()).sort((a, b) => a.localeCompare(b)).forEach(nm => {
+          const pts = byName.get(nm).sort((a, b) => a.ts - b.ts), col = colorFor(nm), ll = pts.map(p => [p.lat, p.lng]);
+          ll.forEach(p => all.push(p));
+          if (ll.length > 1) { L.polyline(ll, { color: "#fff", weight: 8, opacity: 0.85 }).addTo(trailLayer); L.polyline(ll, { color: col, weight: 4, opacity: 0.95 }).addTo(trailLayer); }
+          const f = pts[0], l = pts[pts.length - 1];
+          dotMarker(f.lat, f.lng, GREEN, false).bindTooltip(nm + " · login " + f.time, { className: "tt" }).addTo(trailLayer);
+          dotMarker(l.lat, l.lng, RED, false).bindTooltip(nm + " · latest " + l.time, { className: "tt" }).addTo(trailLayer);
+          legend += '<div class="stop all-item" data-name="' + esc(nm) + '" style="border-left-color:' + col + ';"><b style="color:' + col + ';">● ' + esc(nm) + '</b><br>' +
+            esc(f.time) + ' → ' + esc(l.time) + ' (' + pts.length + ' points) · click for full route</div>';
+        });
+        trailBox.innerHTML = '<div class="trail-box"><div class="trail-head">🛣️ All routes — ' + esc(day) + ' (' + byName.size + ' employees)</div>' + legend + '</div>';
+        if (!quiet && all.length) map.fitBounds(all, { padding: [40, 40], maxZoom: 16 });
+      } catch (err) {
+        if (myReq === routeReq) trailBox.innerHTML = '<div class="emp-meta" style="color:#dc2626;font-weight:700;">' + esc(err.message) + '</div>';
+      }
+    }
+
+    function clearTrail() {
+      allRoutesMode = false; trailName = ""; routeReq++;
+      trailLayer.clearLayers(); routeMarkers = []; trailBox.innerHTML = "";
+      document.querySelectorAll(".emp-card.active").forEach(el => el.classList.remove("active"));
+      markers.forEach((mk, k) => { const e = liveByKey.get(k); if (e) mk.setIcon(personIcon(e.name, false)); });
+    }
+    function fitAll() {
+      const pts = []; markers.forEach(mk => pts.push(mk.getLatLng()));
+      if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+    }
+
+    // ---------- events ----------
+    trailDate.value = todayInput();
+    trailDate.max = todayInput();
+    syncDropdown(rosterNames);
+
+    document.getElementById("btnRoute").addEventListener("click", () => showTrail(trailEmp.value));
+    document.getElementById("btnAll").addEventListener("click", () => showAllRoutes());
+    document.getElementById("btnClear").addEventListener("click", clearTrail);
+    document.getElementById("btnFit").addEventListener("click", fitAll);
+    document.getElementById("btnRefresh").addEventListener("click", () => { authBlocked = false; loadLiveMap(true); if (allRoutesMode) showAllRoutes(true); else if (trailName) showTrail(trailName, true); });
+    trailEmp.addEventListener("change", () => { if (trailEmp.value) showTrail(trailEmp.value); });
+    trailDate.addEventListener("change", () => { if (allRoutesMode) showAllRoutes(); else if (trailName || trailEmp.value) showTrail(trailName || trailEmp.value); });
+    document.getElementById("allTimes").addEventListener("change", (e) => {
+      routeMarkers.forEach(r => {
+        r.mk.unbindTooltip();
+        r.mk.bindTooltip(r.tag + " · " + r.timeTxt, { permanent: r.big || e.target.checked, direction: "top", offset: [0, -8], className: "tt" });
       });
     });
-  }
 
-  function sendPendingLogout() {
-    var p = lsGet(K_PENDING_OUT, null);
-    if (!p) return Promise.resolve(true);
-    return apiPost(p.body).then(function (r) {
-      if (r && r.ok && !r.stillOpen) { lsDel(K_PENDING_OUT); return true; }
-      if (r && r.ok && r.stillOpen) {            // Clock Out not in the sheet yet: retry a few times
-        p.tries = (p.tries || 0) + 1;
-        if (p.tries >= 10) { lsDel(K_PENDING_OUT); return true; }
-        lsSet(K_PENDING_OUT, p);
-      }
-      return false;
-    }).catch(function () { return false; });
-  }
-
-  function endLocal(text) {
-    stopWatch();
-    session = null; lsDel(K_SESSION); lsDel(K_QUEUE);
-    clockOutMode = false; camOff.style.display = "none";
-    try { if (typeof startCamera === "function") { var v = document.getElementById("video"); if (v && !v.srcObject) startCamera(); } } catch (e) {}
-    showBar("off", "Location tracking is off", text, "");
-    setTimeout(hideBar, 15000);
-  }
-
-  // ---------------- react to attendance Clock In / Clock Out ----------------
-  function onClockIn(name) {
-    if (busy) return;
-    clockOutMode = false;                      // Clock In finished: camera may switch off once tracking runs
-    if (session && keyOf(session.name) === keyOf(name) && watchId !== null) return;   // already tracking
-    busy = true;
-    if (session) endLocal("Another employee clocked in on this device.");
-    // give the attendance POST a moment, then confirm with the sheet
-    setTimeout(function () {
-      apiGet({ action: "getTrackStatus", name: name }).then(function (st) {
-        if (st && st.ok && st.clockedIn && st.trackable) openConsent(st);
-      }).catch(function () {}).then(function () { busy = false; });
-    }, 1500);
-  }
-
-  function onClockOut(name) {
-    if (session && keyOf(session.name) === keyOf(name)) finishClockOut();
-  }
-
-  function pollAttendance() {
-    var pair = raw("soc_tracking_active") + "|" + raw("soc_tracking_user");
-    if (pair === lastPair) return;
-    lastPair = pair;
-    var active = raw("soc_tracking_active"), user = raw("soc_tracking_user");
-    if (!user) return;
-    if (active === "1") onClockIn(user);
-    else if (active === "0") onClockOut(user);
-  }
-
-  // ---------------- resume after reload ----------------
-  function resume() {
-    lastPair = raw("soc_tracking_active") + "|" + raw("soc_tracking_user");
-    if (new URLSearchParams(location.search).get("emp")) clockOutMode = true;   // ?emp= link runs attendance at once: keep camera
-
-    sendPendingLogout();
-    var saved = lsGet(K_SESSION, null);
-    var active = raw("soc_tracking_active"), user = raw("soc_tracking_user");
-    var name = saved ? saved.name : (active === "1" ? user : "");
-    if (!name) return;
-
-    apiGet({ action: "getTrackStatus", name: name }).then(function (st) {
-      if (!st || !st.ok) return;
-      if (saved) {
-        if (st.clockedIn && st.trackable && st.sessionId === saved.sessionId) {
-          if (saved.consented) startTracking(st, true); else openConsent(st);
-        } else if (!st.clockedIn && st.sessionId === saved.sessionId) {
-          session = saved; finishClockOut();      // clocked out while the page was closed: save last point
-        } else {
-          lsDel(K_SESSION); lsDel(K_QUEUE);
-          if (st.clockedIn && st.trackable) openConsent(st);   // a newer Clock In: ask again for that session
-        }
-      } else if (st.clockedIn && st.trackable) {
-        openConsent(st);                         // clocked in before this script was installed
-      }
-    }).catch(function () {
-      if (saved && saved.consented) startTracking(saved, true);   // offline: keep recording, upload later
-    });
-  }
-
-  window.addEventListener("online", function () { sendPendingLogout(); flushQueue(); });
-  document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState !== "visible") return;
-    sendPendingLogout();
-    if (session && watchId !== null) {
-      requestWakeLock();
-      getPos({ enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }).then(onFix).catch(function () {});
-      flushQueue();
+    function onCardClick(e) {
+      const card = e.target.closest(".emp-card"); if (!card) return;
+      trailDate.value = dmyToInput(card.dataset.date) || todayInput();
+      showTrail(card.dataset.name);
     }
-  });
+    document.getElementById("empList").addEventListener("click", onCardClick);
+    document.getElementById("outList").addEventListener("click", onCardClick);
+    trailBox.addEventListener("click", (e) => {
+      const all = e.target.closest(".all-item");
+      if (all) { showTrail(all.dataset.name); return; }
+      const st = e.target.closest(".stop[data-idx]");
+      if (st) { const r = routeMarkers[Number(st.dataset.idx)]; if (r) { map.setView(r.mk.getLatLng(), Math.max(map.getZoom(), 17)); r.mk.openPopup(); } }
+    });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { map.invalidateSize(); loadLiveMap(); } });
 
-  // ---------------- keep screen awake (where supported) ----------------
-  function requestWakeLock() {
-    try { if ("wakeLock" in navigator && session) navigator.wakeLock.request("screen").then(function (w) { wakeLock = w; }).catch(function () {}); } catch (e) {}
-  }
-  function releaseWakeLock() { try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
-
-  setInterval(pollAttendance, 1000);
-  setInterval(function () { if (!session) sendPendingLogout(); }, 60000);
-  resume();
-})();
+    loadLiveMap();
+    setInterval(loadLiveMap, AUTO_REFRESH_MS);
+    // live-follow only makes sense for today's route of someone still logged in
+    setInterval(() => {
+      if (authBlocked || !isTodaySelected()) return;
+      if (allRoutesMode) showAllRoutes(true);
+      else if (trailName && liveByKey.has(keyOf(trailName))) showTrail(trailName, true);
+    }, AUTO_REFRESH_MS);
+  </script>
+</body>
+</html>
